@@ -390,6 +390,42 @@ async function handleApi(request, env) {
         });
       return json({ url: `/media/${key}`, width }, 201);
     }
+    // Saves ONLY the WebP width lists (imageSet) of one product. updated_at is left unchanged on purpose: the catalogue order
+    // depends on it, and a bulk image conversion must not reshuffle the shop or invalidate an admin's open edit form.
+    const setMatch = path.match(/^\/api\/admin\/image-sets\/([\w-]{1,64})$/);
+    if (setMatch && method === "POST") {
+      const row = await env.DB.prepare("SELECT data FROM products WHERE id=?")
+        .bind(setMatch[1])
+        .first();
+      if (!row) fail("הרשומה לא נמצאה.", 404);
+      const product = JSON.parse(row.data);
+      if (product.archived) fail("יש לשחזר מוצר מהארכיון לפני עריכה.", 409);
+      const data = await body();
+      const added = [];
+      const apply = (target, field, widths, url, label) => {
+        const clean = widths === null ? null : cleanImageSet(widths, url);
+        if (widths !== null && !clean) fail(`רשימת רוחבים לא תקינה (${label}).`);
+        if (clean) target[field] = clean;
+        else delete target[field];
+        added.push(label);
+      };
+      if (data.primary !== undefined)
+        apply(product, "imageSet", data.primary, product.imageUrl, "imageSet");
+      for (const [i, widths] of Object.entries(data.images || {})) {
+        const image = (product.images || [])[Number(i)];
+        if (!image) fail("תמונה לא קיימת במוצר.");
+        apply(image, "imageSet", widths, image.url, `images[${i}].imageSet`);
+      }
+      await env.DB.prepare("UPDATE products SET data=? WHERE id=?")
+        .bind(JSON.stringify(product), setMatch[1])
+        .run();
+      return json({
+        id: setMatch[1],
+        updated: added,
+        imageSet: product.imageSet || null,
+        images: (product.images || []).map((im) => im.imageSet || null),
+      });
+    }
     const match = path.match(
       /^\/api\/admin\/(products|orders|promotions|members)(?:\/([^/]+))?$/,
     );
@@ -632,11 +668,29 @@ async function handleApi(request, env) {
         color: str(data.color, 50),
         image,
         imageUrl,
-        ...(cleanImageSet(data.imageSet, imageUrl)
-          ? { imageSet: cleanImageSet(data.imageSet, imageUrl) }
+        ...(cleanImageSet(data.imageSet, imageUrl) ||
+        (data.imageSet === undefined &&
+          previousProduct?.imageUrl === imageUrl &&
+          cleanImageSet(previousProduct.imageSet, imageUrl))
+          ? {
+              imageSet:
+                cleanImageSet(data.imageSet, imageUrl) ||
+                cleanImageSet(previousProduct.imageSet, imageUrl),
+            }
           : {}),
         active: data.active !== false,
       };
+      // A stale admin form may omit the WebP width lists: keep the saved ones for images that did not change.
+      if (previousProduct && Array.isArray(record.images)) {
+        const saved = new Map(
+          (previousProduct.images || []).map((i) => [i.url, i.imageSet]),
+        );
+        record.images = record.images.map((im) => {
+          const keep =
+            im.imageSet === undefined && cleanImageSet(saved.get(im.url), im.url);
+          return keep ? { ...im, imageSet: keep } : im;
+        });
+      }
     } else if (table === "orders") {
       const status = data.status;
       if (

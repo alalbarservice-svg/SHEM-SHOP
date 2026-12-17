@@ -62,3 +62,113 @@ export async function uploadVariants(file, originalUrl, api) {
     return { error: e?.message || "שגיאה לא ידועה" };
   }
 }
+
+// One call for every upload point: stores the original as before, then adds the WebP variants. Never throws after the
+// original is stored: { url, imageSet } on success, { url, error } when only the variants failed.
+export async function uploadImage(file, api) {
+  const saved = await api("media", {
+    method: "POST",
+    body: file,
+    headers: { "content-type": file.type },
+  });
+  const url = saved.url || saved.imageUrl;
+  const { imageSet, error } = await uploadVariants(file, url, api);
+  return {
+    url,
+    ...(imageSet ? { imageSet } : {}),
+    ...(error ? { error } : {}),
+  };
+}
+
+const ORIGINAL = /^\/media\/products\/[a-f0-9-]{36}\.(png|jpg|webp)$/;
+const hasSet = (s) => Array.isArray(s) && s.length > 0;
+
+// What still needs variants: every distinct original of a product that has no width list yet.
+export function imageJobs(products) {
+  const jobs = [];
+  for (const p of products || []) {
+    if (p.archived) continue;
+    const byUrl = new Map();
+    const add = (url, target) => {
+      if (!ORIGINAL.test(url || "")) return;
+      if (!byUrl.has(url)) byUrl.set(url, []);
+      byUrl.get(url).push(target);
+    };
+    if (!hasSet(p.imageSet)) add(p.imageUrl, "primary");
+    (p.images || []).forEach((im, i) => {
+      if (!hasSet(im.imageSet)) add(im.url, i);
+    });
+    for (const [url, targets] of byUrl)
+      jobs.push({ productId: p.id, name: p.he || p.id, url, targets });
+  }
+  return jobs;
+}
+
+// Converts the existing images one by one (heavy work, so no parallelism). Each product is saved through
+// /image-sets/<id>, which touches only the width lists. Safe to stop and run again: finished images are skipped.
+export async function optimizeExisting({
+  api,
+  products,
+  onProgress,
+  shouldStop,
+}) {
+  const jobs = imageJobs(products);
+  const done = [];
+  const failed = [];
+  for (let n = 0; n < jobs.length; n++) {
+    if (shouldStop?.()) break;
+    const job = jobs[n];
+    onProgress?.({ done: n, total: jobs.length, current: job.name });
+    try {
+      const blob = await (await fetch(job.url)).blob();
+      if (!blob.size) throw new Error("התמונה המקורית ריקה");
+      const { imageSet, error } = await uploadVariants(blob, job.url, api);
+      if (error) throw new Error(error);
+      const body = { images: {} };
+      for (const t of job.targets) {
+        if (t === "primary") body.primary = imageSet;
+        else body.images[t] = imageSet;
+      }
+      await api(`image-sets/${job.productId}`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+      done.push({
+        productId: job.productId,
+        url: job.url,
+        targets: job.targets,
+        imageSet,
+      });
+    } catch (e) {
+      failed.push({
+        productId: job.productId,
+        name: job.name,
+        url: job.url,
+        error: e?.message || "שגיאה",
+      });
+    }
+  }
+  onProgress?.({ done: jobs.length, total: jobs.length, current: "" });
+  return { total: jobs.length, done, failed, stopped: !!shouldStop?.() };
+}
+
+// Removes the width lists again (the variant files stay in storage, unused). Returns how many products were changed.
+export async function undoOptimization({ api, products }) {
+  let changed = 0;
+  for (const p of products || []) {
+    if (p.archived) continue;
+    const body = { images: {} };
+    if (hasSet(p.imageSet)) body.primary = null;
+    (p.images || []).forEach((im, i) => {
+      if (hasSet(im.imageSet)) body.images[i] = null;
+    });
+    if (body.primary === undefined && !Object.keys(body.images).length)
+      continue;
+    await api(`image-sets/${p.id}`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    changed++;
+  }
+  return changed;
+}

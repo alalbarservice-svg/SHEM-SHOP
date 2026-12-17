@@ -290,3 +290,174 @@ test("client derives variant URLs from the original's uuid", () => {
     {},
   );
 });
+
+test("image-sets endpoint, stale-form carry-over, hero sets and static cache headers", async () => {
+  const mf = new Miniflare({
+    modules: true,
+    scriptPath: "dist/server/index.js",
+    compatibilityDate: "2026-08-06",
+    d1Databases: ["DB"],
+    r2Buckets: ["BUCKET"],
+    bindings: { OWNER_PRIVATE_BOOTSTRAP: "true" },
+    serviceBindings: {
+      // stands in for Cloudflare's static-assets binding: serves files from dist/client
+      ASSETS: async (req) => {
+        const path = new URL(req.url).pathname;
+        try {
+          const file = readFileSync("dist/client" + (path === "/" ? "/index.html" : path));
+          return new Response(file, {
+            status: 200,
+            headers: { "content-type": path.endsWith(".js") ? "text/javascript" : path.endsWith(".png") ? "image/png" : "text/html" },
+          });
+        } catch {
+          return new Response("nf", { status: 404 });
+        }
+      },
+    },
+  });
+  try {
+    const db = await mf.getD1Database("DB");
+    for (const f of readdirSync("drizzle").filter((f) => f.endsWith(".sql")))
+      for (const sql of readFileSync("drizzle/" + f, "utf8")
+        .replace(/--> statement-breakpoint/g, "")
+        .split(";")
+        .map((x) => x.trim())
+        .filter(Boolean))
+        await db.prepare(sql).run();
+    const send = (path, method = "GET", body, type, uid = "owner") =>
+      mf.dispatchFetch(origin + path, {
+        method,
+        headers: {
+          origin,
+          ...(type ? { "content-type": type } : {}),
+          ...(uid ? { "oai-authenticated-user-id": uid } : {}),
+        },
+        body,
+      });
+    const json = (path, method, data, uid) =>
+      send(path, method, JSON.stringify(data), "application/json", uid);
+    await send("/api/admin/session");
+    const url = `/media/products/${UUID}.png`;
+    const url2 = `/media/products/${OTHER}.png`;
+    const base = {
+      he: "מוצר סטים",
+      brand: "SHEM",
+      price: 100,
+      stock: 1,
+      sizes: ["M"],
+      active: true,
+      imageUrl: url,
+      images: [
+        { url, alt: "a" },
+        { url: url2, alt: "b" },
+      ],
+    };
+    const made = await (await json("/api/admin/products", "POST", base)).json();
+    const get = async () =>
+      (await (await send("/api/admin/products/" + made.id)).json());
+    const before = await get();
+    const row = (id) =>
+      db.prepare("SELECT updated_at FROM products WHERE id=?").bind(id).first();
+    const stamp = (await row(made.id)).updated_at;
+
+    // access
+    assert.equal(
+      (await json("/api/admin/image-sets/" + made.id, "POST", { primary: [480] }, null)).status,
+      401,
+    );
+    assert.equal(
+      (await json("/api/admin/image-sets/" + made.id, "POST", { primary: [480] }, "other")).status,
+      403,
+    );
+    assert.equal(
+      (await json("/api/admin/image-sets/nope", "POST", { primary: [480] })).status,
+      404,
+    );
+    // validation: nothing is stored on a bad request
+    for (const bad of [
+      { primary: [50] },
+      { primary: [480, 2000] },
+      { primary: "480" },
+      { images: { 5: [480] } },
+      { images: { 0: [480.5] } },
+    ])
+      assert.equal(
+        (await json("/api/admin/image-sets/" + made.id, "POST", bad)).status,
+        400,
+        JSON.stringify(bad),
+      );
+    assert.equal("imageSet" in (await get()), false);
+    assert.equal((await row(made.id)).updated_at, stamp);
+
+    // good request: sets stored, updated_at (catalogue order) untouched
+    const ok = await json("/api/admin/image-sets/" + made.id, "POST", {
+      primary: [1086, 480, 800],
+      images: { 0: [480, 800, 1086], 1: [480] },
+    });
+    assert.equal(ok.status, 200);
+    const after = await get();
+    assert.deepEqual(after.imageSet, [480, 800, 1086]);
+    assert.deepEqual(after.images[0].imageSet, [480, 800, 1086]);
+    assert.deepEqual(after.images[1].imageSet, [480]);
+    assert.equal((await row(made.id)).updated_at, stamp, "order is not changed");
+    assert.equal(after.he, before.he, "nothing else changed");
+
+    // stale admin form (no imageSet fields) saved afterwards keeps the sets
+    const saved = await (
+      await json("/api/admin/products/" + made.id, "PUT", {
+        ...base,
+        he: "שם חדש",
+        revision: after.revision,
+      })
+    ).json();
+    assert.deepEqual(saved.imageSet, [480, 800, 1086], "primary set carried over");
+    assert.deepEqual(saved.images[1].imageSet, [480], "gallery set carried over");
+    // changing the image drops the old set
+    const changed = await (
+      await json("/api/admin/products/" + made.id, "PUT", {
+        ...base,
+        imageUrl: url2,
+        revision: saved.revision,
+      })
+    ).json();
+    assert.equal("imageSet" in changed, false, "a different image has no set");
+
+    // undo (null) removes the lists
+    await json("/api/admin/image-sets/" + made.id, "POST", { primary: [480] });
+    await json("/api/admin/image-sets/" + made.id, "POST", { primary: null, images: { 0: null, 1: null } });
+    const undone = await get();
+    assert.equal("imageSet" in undone, false);
+    assert.equal("imageSet" in undone.images[0], false);
+
+    // archived products are refused
+    await send("/api/admin/manage/products/" + made.id + "/archive", "POST", "{}", "application/json");
+    assert.equal(
+      (await json("/api/admin/image-sets/" + made.id, "POST", { primary: [480] })).status,
+      409,
+    );
+
+    // hero sets: kept per slide only for the matching image
+    const put = await json("/api/admin/manage/settings/content", "PUT", {
+      heroImages: [url, "/assets/knit.png", url2],
+      heroImageSets: [[480, 800], [480], [1086, 480]],
+    });
+    assert.equal(put.status, 200);
+    const store = await (await send("/api/store")).json();
+    const c = store.content || store;
+    assert.deepEqual(c.heroImages, [url, "/assets/knit.png", url2]);
+    assert.deepEqual(c.heroImageSets, [[480, 800], null, [480, 1086]]);
+
+    // static cache policy
+    const html = await send("/");
+    const js = readdirSync("dist/client/assets").find((f) => /^index-.*\.js$/.test(f));
+    const png = readdirSync("dist/client/assets").find((f) => /\.png$/.test(f));
+    const hashed = await send("/assets/" + js);
+    assert.equal(hashed.headers.get("cache-control"), "public, max-age=31536000, immutable");
+    const img = await send("/assets/" + png);
+    assert.match(img.headers.get("cache-control"), /max-age=86400/);
+    assert.doesNotMatch(html.headers.get("cache-control") || "", /immutable/, "html is never immutable");
+    assert.doesNotMatch((await send("/assets/does-not-exist.js")).headers.get("cache-control") || "", /immutable/);
+  } finally {
+    await mf.dispose();
+  }
+});

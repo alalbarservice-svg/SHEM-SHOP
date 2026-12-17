@@ -140,3 +140,6 @@
 - imageSet stores only the list of widths (for example [480, 800, 1086]); the client derives the URLs from the uuid of the original. Approved 17.11.
 - The conversion script never writes to the live site; running it on live R2 and the live catalogue needs a separate owner decision and an approved write tool.
 - 18.11 (owner): the phrase "בצע דחיפה ושמירה" means commit and push of all work so far, without asking per item. It covers commit and push to branches only; merge to master and live deploy still need explicit approval.
+
+## 17.12.2026 - image speed system
+- Owner chose way A: the live conversion is run by the owner from an admin button, after he deploys the new version. Building and local tests only until then. Backup first. Deploy and conversion are separate approvals.

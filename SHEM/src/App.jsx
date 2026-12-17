@@ -740,7 +740,11 @@ export function App() {
                 e.currentTarget.style.setProperty("--hero-y", "0px");
               }}
             >
-              <HeroCarousel t={t} images={storeContent.heroImages} />
+              <HeroCarousel
+                t={t}
+                images={storeContent.heroImages}
+                sets={storeContent.heroImageSets}
+              />
               <span className="hero-eyebrow">THE SHEM EDIT</span>
               <div className="hero-copy">
                 <h1 dir="ltr">

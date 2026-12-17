@@ -8,6 +8,8 @@ import { exportCSV } from "./AdminOperations";
 import { money } from "../commerce";
 import { ProductPresentationEditor } from "./ProductExperience";
 import { ExperienceAdmin } from "./ExperienceAdmin";
+import { ImageOptimizer } from "./ImageOptimizer";
+import { uploadImage } from "../webp-variants";
 const draftId = () =>
   crypto.randomUUID?.() ||
   "draft-" +
@@ -487,7 +489,9 @@ function SettingForm({ kind, onNotice }) {
                   onChange={(e) => {
                     const a = [...(value.heroImages || [])];
                     a[i] = e.target.value;
-                    setValue({ ...value, heroImages: a });
+                    const sets = [...(value.heroImageSets || [])];
+                    sets[i] = null;
+                    setValue({ ...value, heroImages: a, heroImageSets: sets });
                   }}
                 />
                 <input
@@ -501,16 +505,18 @@ function SettingForm({ kind, onNotice }) {
                     setBusy(true);
                     setError("");
                     try {
-                      const result = await adminApi("media", {
-                        method: "POST",
-                        body: file,
-                        headers: { "content-type": file.type },
-                      });
+                      const result = await uploadImage(file, adminApi);
                       setValue((previous) => {
                         const a = [...(previous.heroImages || [])];
-                        a[i] = result.url || result.imageUrl;
-                        return { ...previous, heroImages: a };
+                        a[i] = result.url;
+                        const sets = [...(previous.heroImageSets || [])];
+                        sets[i] = result.imageSet || null;
+                        return { ...previous, heroImages: a, heroImageSets: sets };
                       });
+                      if (result.error)
+                        setError(
+                          `התמונה הועלתה (מקור בלבד). המרה ל-WebP נכשלה (פרט טכני: ${result.error}). האתר יציג את המקור.`,
+                        );
                     } catch (error) {
                       setError(error.message);
                     } finally {
@@ -1780,6 +1786,7 @@ export function Management({ section, onChange }) {
       )}
       {["control", "integrations"].includes(section) && (
         <>
+          {section === "control" && <ImageOptimizer />}
           <section className="admin-panel">
             <h2>מצב מוכנות וחיבורים</h2>
             {health && (

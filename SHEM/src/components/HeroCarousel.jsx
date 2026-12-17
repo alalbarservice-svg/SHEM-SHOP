@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Pause, Play } from "@phosphor-icons/react";
+import { imgSrcSet } from "../experience";
 
 const defaultSlides = [
   {
@@ -25,11 +26,12 @@ const defaultSlides = [
   },
 ];
 
-export function HeroCarousel({ t, images }) {
+export function HeroCarousel({ t, images, sets }) {
   const slides =
     images?.length === 3
       ? images.map((src, i) => ({
           src,
+          srcSet: imgSrcSet(src, sets?.[i]),
           he: "צילום קולקציית SHEM " + (i + 1),
           en: "SHEM collection " + (i + 1),
         }))
@@ -87,6 +89,8 @@ export function HeroCarousel({ t, images }) {
             <img
               className={`hero-image${slide.mobile ? "" : " hero-portrait-crop"}`}
               src={slide.src}
+              srcSet={slide.srcSet}
+              sizes={slide.srcSet ? "100vw" : undefined}
               alt={i === active ? t(slide.he, slide.en) : ""}
               fetchPriority={i === 0 ? "high" : "low"}
               decoding="async"

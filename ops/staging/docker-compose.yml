@@ -29,6 +29,7 @@ services:
         define('SHEM_PAY_SESSION_URL','http://shimi/wp-json/shimi-pay/v1/session');
         define('SHEM_PAY_ALLOWED_ORIGIN','http://localhost:8082');
         define('WP_HOME','http://localhost:8081'); define('WP_SITEURL','http://localhost:8081');
+        define('SCC_SENTRY_ENABLE', true); define('SCC_SENTRY_STORE','shem');
     volumes: [shemhtml:/var/www/html]
   shimi:
     image: wordpress:php8.3-apache
@@ -45,5 +46,6 @@ services:
         define('SCC_HOME_PAYMENT_SECRET','${HOME_PAY_SECRET}');
         define('SHIMI_HOME_PAYMENT_SECRET','${HOME_PAY_SECRET}');
         define('WP_HOME','http://localhost:8082'); define('WP_SITEURL','http://localhost:8082');
+        define('SCC_SENTRY_ENABLE', true); define('SCC_SENTRY_STORE','shimi');
     volumes: [shimihtml:/var/www/html]
 volumes: {dbdata: {}, shemhtml: {}, shimihtml: {}}

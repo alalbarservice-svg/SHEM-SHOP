@@ -410,7 +410,7 @@ export async function confirmPayment(
           number: orderId,
           issuedAt: rev,
         },
-        recipient: env.ADMIN_CONTACT_EMAIL || "your.shem88@gmail.com",
+        recipient: env.ADMIN_CONTACT_EMAIL || "barlieon341@gmail.com",
         status: "pending",
         attempts: 0,
         createdAt: rev,
@@ -792,13 +792,9 @@ export async function management(request, env) {
           fail("הגדרה תפעולית אינה תקינה.");
       }
       v.checkoutEnabled = d.checkoutEnabled === true;
-      v.instagram = str(d.instagram || "new.shem", 100);
-      v.whatsapp = str(d.whatsapp || "972529586766", 40);
-      if (
-        !/^[a-zA-Z0-9_.]{1,100}$/.test(v.instagram) ||
-        !/^[0-9]{8,15}$/.test(v.whatsapp)
-      )
-        fail("פרטי אינסטגרם או וואטסאפ אינם תקינים.");
+      v.instagram = str(d.instagram || "", 100);
+      if (!/^[a-zA-Z0-9_.]{0,100}$/.test(v.instagram))
+        fail("פרטי אינסטגרם אינם תקינים.");
       v.serviceAreas = str(d.serviceAreas, 1000);
     }
     if (key === "business") {

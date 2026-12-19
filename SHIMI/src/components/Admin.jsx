@@ -65,7 +65,7 @@ const initialClub = {
 const initialStore = {
   heroTitle: "פשוט. נוח. כל יום.",
   heroSubtitle: "פריטי בייסיק, במקום אחד.",
-  contactEmail: "your.shem88@gmail.com",
+  contactEmail: "barlieon341@gmail.com",
   warehouseSystem: "",
   brands: ["SHIMI"],
 };
@@ -282,14 +282,14 @@ export function Admin({ route }) {
             <p>SHIMI / MANAGEMENT</p>
             <h1>{tabs.find((t) => t[0] === section)?.[1] || "ניהול החנות"}</h1>
           </div>
-          <div className="admin-identity">
-            <span>{session ? "חשבון מנהל מחובר" : "כתובת מנהל מבוקשת"}</span>
-            <b dir="ltr">
-              {session?.signedInEmail ||
-                session?.contactEmail ||
-                "your.shem88@gmail.com"}
-            </b>
-          </div>
+          {(session?.signedInEmail || session?.contactEmail) && (
+            <div className="admin-identity">
+              <span>חשבון מנהל מחובר</span>
+              <b dir="ltr">
+                {session?.signedInEmail || session?.contactEmail}
+              </b>
+            </div>
+          )}
         </header>
         <main className="admin-main">
           {session?.localPreview && (
@@ -336,10 +336,6 @@ export function Admin({ route }) {
                   >
                     כניסה עם ChatGPT
                   </a>
-                  <p>
-                    כתובת המנהל המבוקשת:{" "}
-                    <span dir="ltr">your.shem88@gmail.com</span>
-                  </p>
                 </div>
               ) : (
                 <>

@@ -14,7 +14,7 @@ export function localApi() {
         compatibilityDate: "2026-08-06",
         bindings: {
           OWNER_PRIVATE_BOOTSTRAP: "true",
-          ADMIN_CONTACT_EMAIL: "your.shem88@gmail.com",
+          ADMIN_CONTACT_EMAIL: "barlieon341@gmail.com",
           LOCAL_PREVIEW: "true",
         },
         d1Databases: ["DB"],

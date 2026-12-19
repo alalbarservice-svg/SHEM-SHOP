@@ -166,9 +166,15 @@ final class Scc_Admin_Settings {
                 $v[$k] = Scc_Admin::nv($x);
             }
             $v['checkoutEnabled'] = ($d['checkoutEnabled'] ?? null) === true;
+            if (SCC_ROLE === 'shimi') {
+                // SHIMI: no SHEM contact defaults, no WhatsApp at all (not defaulted, not required, not stored); Instagram optional.
+                $v['instagram'] = Scc_Admin::str(Scc_Admin::truthy($d['instagram'] ?? null) ? $d['instagram'] : '', 100);
+                if (!preg_match('/^[a-zA-Z0-9_.]{0,100}\z/', $v['instagram'])) Scc_Admin::fail('פרטי אינסטגרם אינם תקינים.');
+            } else {
             $v['instagram'] = Scc_Admin::str(Scc_Admin::truthy($d['instagram'] ?? null) ? $d['instagram'] : 'new.shem', 100);
             $v['whatsapp'] = Scc_Admin::str(Scc_Admin::truthy($d['whatsapp'] ?? null) ? $d['whatsapp'] : '972507974021', 40);
             if (!preg_match('/^[a-zA-Z0-9_.]{1,100}\z/', $v['instagram']) || !preg_match('/^[0-9]{8,15}\z/', $v['whatsapp'])) Scc_Admin::fail('פרטי אינסטגרם או וואטסאפ אינם תקינים.');
+            }
             $v['serviceAreas'] = $s('serviceAreas', 1000);
         }
         if ($key === 'business') {

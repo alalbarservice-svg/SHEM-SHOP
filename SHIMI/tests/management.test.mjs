@@ -553,7 +553,7 @@ test("CRUD, archive, size/color stock, manual paid order, immutable invoice, sig
       assert.ok(
         captured.some(
           (m) =>
-            m.to[0] === "your.shem88@gmail.com" &&
+            m.to[0] === "barlieon341@gmail.com" &&
             m.subject.includes("הזמנה ששולמה"),
         ),
       );

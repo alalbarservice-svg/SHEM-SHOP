@@ -261,8 +261,7 @@ const settingsDefinitions = {
       standardDays: 7,
       expressDays: 1,
       lowStockThreshold: 3,
-      instagram: "new.shem",
-      whatsapp: "972529586766",
+      instagram: "",
       checkoutEnabled: false,
     },
     fields: [
@@ -273,7 +272,6 @@ const settingsDefinitions = {
       text("lowStockThreshold", "סף התראת מלאי נמוך", "number"),
       text("serviceAreas", "אזורי שירות", "textarea"),
       text("instagram", "שם משתמש באינסטגרם"),
-      text("whatsapp", "וואטסאפ בפורמט בינלאומי"),
       text("checkoutEnabled", "הפעלת רכישה לאחר חיבור ובדיקה", "checkbox"),
     ],
   },

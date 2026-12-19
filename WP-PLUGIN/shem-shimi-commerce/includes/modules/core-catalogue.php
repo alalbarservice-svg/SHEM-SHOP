@@ -54,6 +54,8 @@ final class Scc_Core_Catalogue {
         $store = self::obj_setting('store');
         $out = get_object_vars($content);
         $out['operations'] = self::obj_setting('operations');
+        // SHIMI never exposes a WhatsApp contact (a value saved before this change stays in the DB but is not served).
+        if (defined('SCC_ROLE') && SCC_ROLE === 'shimi') unset($out['operations']->whatsapp);
         // JS: `content.x || store.x`; `undefined` vanishes from JSON, null / '' stay.
         $pick = function (string $k) use ($content, $store) {
             if (Scc_Core_Util::truthy($content->$k ?? null)) return [true, $content->$k];

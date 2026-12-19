@@ -13,6 +13,7 @@ import {
   adjustLoyalty,
   paymentCallback,
   setting,
+  withoutContactKeys,
   publicCommerce,
 } from "./management.js";
 import { publicOperations, adminOperations } from "./operations.js";
@@ -95,8 +96,9 @@ async function handleApi(request, env) {
       const value = (await getSetting(env.DB, "store")) || {};
       return json({
         ...(await setting(env.DB, "content")),
-        operations: (({ whatsapp, ...publicOperations }) => publicOperations)(
-          await setting(env.DB, "operations"),
+        // SHIMI never serves WhatsApp or Instagram (any key case), even when a value was saved earlier (null-safe).
+        operations: withoutContactKeys(
+          (await setting(env.DB, "operations")) || {},
         ),
         heroTitle:
           (await setting(env.DB, "content")).heroTitle || value.heroTitle,

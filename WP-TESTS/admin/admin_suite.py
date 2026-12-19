@@ -370,10 +370,17 @@ def run():
     r = st('home PUT', call('manage/settings/home', 'PUT', {'siteUrl': 'https://shimi.example.test', 'enabled': False}), 200)
     eq('home defaults', ((r.j or {}).get('protocolVersion'), (r.j or {}).get('priceAuthority'), (r.j or {}).get('embedded')), ('shem-home-v1', 'manager', True))
     st('operations: invalid number', call('manage/settings/operations', 'PUT', {'standardPrice': -1}), 400, 'הגדרה תפעולית אינה תקינה.')
-    st('operations: invalid instagram', call('manage/settings/operations', 'PUT', {'instagram': 'bad name!'}), 400, 'פרטי אינסטגרם או וואטסאפ אינם תקינים.')
+    if IS_SHEM:
+        st('operations: invalid instagram', call('manage/settings/operations', 'PUT', {'instagram': 'bad name!'}), 400, 'פרטי אינסטגרם או וואטסאפ אינם תקינים.')
+    else:  # owner decision 19.12.2026: SHIMI has no Instagram and no WhatsApp; both are ignored, never stored or returned
+        r = st('operations: instagram/whatsapp ignored on SHIMI', call('manage/settings/operations', 'PUT', {'instagram': 'bad name!', 'whatsapp': '972529586766'}), 200)
+        ok('SHIMI operations: no instagram/whatsapp key', not any(k in (r.j or {}) for k in ('instagram', 'whatsapp')), r.j)
     ops = {'standardPrice': 59, 'expressPrice': 199, 'standardDays': 7, 'expressDays': 1, 'lowStockThreshold': 3}
     r = st('operations PUT', call('manage/settings/operations', 'PUT', ops), 200)
-    eq('operations typed + defaults', {k: (r.j or {}).get(k) for k in ops} | {'insta': (r.j or {}).get('instagram')}, ops | {'insta': 'new.shem'})
+    eq('operations typed + defaults', {k: (r.j or {}).get(k) for k in ops} | {'insta': (r.j or {}).get('instagram')}, ops | {'insta': 'new.shem' if IS_SHEM else None})
+    if not IS_SHEM:  # SHIMI admin read never returns instagram/whatsapp, in any key case (a legacy DB value stays in the DB, unread)
+        r = st('operations GET (SHIMI)', call('manage/settings/operations'), 200)
+        ok('SHIMI operations GET: no instagram/whatsapp key (any case)', not any(str(k).lower() in ('instagram', 'whatsapp') for k in (r.j or {})), r.j)
     blocks = [{'id': 'one', 'title': 'Content block', 'text': 'Visible', 'active': True, 'position': 0, 'link': '#/shop', 'label': 'Shop'}, {'title': 'x', 'link': 'http://evil'}]
     r = st('content PUT', call('manage/settings/content', 'PUT', {'heroTitle': 'NEW', 'blocks': blocks, 'heroImages': ['/assets/a.png', 'http://evil/x.png', '/assets/../x']}), 200)
     eq('content: link filter, heroImages filter, default ids', ((r.j or {}).get('blocks')[0]['title'], (r.j or {}).get('blocks')[1]['link'], (r.j or {}).get('heroImages'), len((r.j or {}).get('blocks')[1]['id'])), ('Content block', '', ['/assets/a.png'], 36))

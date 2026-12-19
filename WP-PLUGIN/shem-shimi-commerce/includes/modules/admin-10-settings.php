@@ -120,6 +120,16 @@ final class Scc_Admin_Settings {
         ]);
     }
 
+    /* ---- GET /api/admin/manage/settings/<key> ---- */
+    public static function get_manage_setting(string $key): Scc_Response {
+        $v = Scc_Admin::setting($key);
+        // SHIMI: the admin read never returns Instagram or WhatsApp (any key case), even a value stored before; the DB row is kept.
+        if ($key === 'operations' && SCC_ROLE === 'shimi' && is_array($v)) {
+            foreach (array_keys($v) as $k) if (in_array(strtolower((string) $k), ['instagram', 'whatsapp'], true)) unset($v[$k]);
+        }
+        return Scc_Admin::json(is_array($v) ? Scc_Admin::obj($v) : new stdClass());
+    }
+
     /* ---- PUT /api/admin/manage/settings/<key> ---- */
     public static function put_manage_setting(string $key, Scc_Request $r): Scc_Response {
         $d = Scc_Admin::body($r, 'he'); $v = [];
@@ -166,11 +176,8 @@ final class Scc_Admin_Settings {
                 $v[$k] = Scc_Admin::nv($x);
             }
             $v['checkoutEnabled'] = ($d['checkoutEnabled'] ?? null) === true;
-            if (SCC_ROLE === 'shimi') {
-                // SHIMI: no SHEM contact defaults, no WhatsApp at all (not defaulted, not required, not stored); Instagram optional.
-                $v['instagram'] = Scc_Admin::str(Scc_Admin::truthy($d['instagram'] ?? null) ? $d['instagram'] : '', 100);
-                if (!preg_match('/^[a-zA-Z0-9_.]{0,100}\z/', $v['instagram'])) Scc_Admin::fail('פרטי אינסטגרם אינם תקינים.');
-            } else {
+            // SHIMI: no SHEM contact defaults; no WhatsApp and no Instagram at all (not defaulted, not validated, not stored).
+            if (SCC_ROLE !== 'shimi') {
             $v['instagram'] = Scc_Admin::str(Scc_Admin::truthy($d['instagram'] ?? null) ? $d['instagram'] : 'new.shem', 100);
             $v['whatsapp'] = Scc_Admin::str(Scc_Admin::truthy($d['whatsapp'] ?? null) ? $d['whatsapp'] : '972507974021', 40);
             if (!preg_match('/^[a-zA-Z0-9_.]{1,100}\z/', $v['instagram']) || !preg_match('/^[0-9]{8,15}\z/', $v['whatsapp'])) Scc_Admin::fail('פרטי אינסטגרם או וואטסאפ אינם תקינים.');
@@ -219,9 +226,7 @@ Scc_Admin::route('GET', '#^/api/admin/audit$#', function () {
     return Scc_Admin::json($out);
 });
 Scc_Admin::route('GET', '#^/api/admin/manage/status$#', fn() => Scc_Admin_Settings::status());
-Scc_Admin::route('GET', '#^/api/admin/manage/settings/(invoice|loyalty|home|operations|content|business)$#', function (Scc_Request $r) {
-    return Scc_Admin::json(is_array($v = Scc_Admin::setting($r->params[1])) ? Scc_Admin::obj($v) : new stdClass());
-});
+Scc_Admin::route('GET', '#^/api/admin/manage/settings/(invoice|loyalty|home|operations|content|business)$#', fn(Scc_Request $r) => Scc_Admin_Settings::get_manage_setting($r->params[1]));
 Scc_Admin::route('PUT', '#^/api/admin/manage/settings/(invoice|loyalty|home|operations|content|business)$#', fn(Scc_Request $r) => Scc_Admin_Settings::put_manage_setting($r->params[1], $r));
 // Document rendering is owned by the documents module (filter scc_admin_document_render); until it registers, these answer 501.
 Scc_Admin::route('GET', '#^/api/admin/manage/template-preview(\.pdf)?$#', function (Scc_Request $r) {

@@ -140,6 +140,61 @@ export function complementaryProducts(products, product, limit = 4) {
     })
     .slice(0, limit);
 }
+// Campaign attribution (Instagram funnel). Only utm_source / utm_medium / utm_campaign from the landing URL's query string,
+// e.g. https://<shem>/?utm_source=instagram&utm_medium=bio&utm_campaign=winter#/shop. Kept for this browser tab only
+// (sessionStorage), sent only together with a consented measurement event. No personal data.
+const ATTR_KEY = "shem-attribution";
+const ATTR_PENDING = "shem-attribution-landing";
+const attrValue = (v) => {
+  const s = String(v || "")
+    .trim()
+    .toLowerCase();
+  return /^[a-z0-9_-]{1,40}$/.test(s) ? s : "";
+};
+export function captureAttribution(search = location.search) {
+  try {
+    const q = new URLSearchParams(search);
+    const source = attrValue(q.get("utm_source"));
+    if (!source) return null;
+    const attr = {
+      source,
+      medium: attrValue(q.get("utm_medium")),
+      campaign: attrValue(q.get("utm_campaign")),
+    };
+    sessionStorage.setItem(ATTR_KEY, JSON.stringify(attr));
+    sessionStorage.setItem(ATTR_PENDING, "1");
+    return attr;
+  } catch {
+    return null;
+  }
+}
+export function currentAttribution() {
+  try {
+    const a = JSON.parse(sessionStorage.getItem(ATTR_KEY) || "null");
+    return a && attrValue(a.source)
+      ? {
+          source: attrValue(a.source),
+          medium: attrValue(a.medium),
+          campaign: attrValue(a.campaign),
+        }
+      : {};
+  } catch {
+    return {};
+  }
+}
+const sendEvent = (event, sessionId, detail) =>
+  fetch("/api/experience/events", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      event,
+      sessionId,
+      consent: true,
+      ...detail,
+      ...currentAttribution(),
+    }),
+    keepalive: true,
+  }).catch(() => {});
 export function experienceEvent(event, detail = {}) {
   if (sessionStorage.getItem("shem-analytics-consent") !== "yes") return;
   let sessionId = sessionStorage.getItem("shem-analytics-session");
@@ -147,12 +202,23 @@ export function experienceEvent(event, detail = {}) {
     sessionId = crypto.randomUUID();
     sessionStorage.setItem("shem-analytics-session", sessionId);
   }
-  fetch("/api/experience/events", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ event, sessionId, consent: true, ...detail }),
-    keepalive: true,
-  }).catch(() => {});
+  // The campaign landing is recorded once per tab, at the first consented event (the consent choice usually comes after landing).
+  if (
+    sessionStorage.getItem(ATTR_PENDING) === "1" &&
+    currentAttribution().source
+  ) {
+    sessionStorage.removeItem(ATTR_PENDING);
+    if (event !== "campaign_landing")
+      sendEvent("campaign_landing", sessionId, { route: "other" });
+  }
+  sendEvent(event, sessionId, detail);
+}
+export function recordCampaignLanding() {
+  if (
+    sessionStorage.getItem(ATTR_PENDING) === "1" &&
+    currentAttribution().source
+  )
+    experienceEvent("campaign_landing", { route: "other" });
 }
 export function rememberOrder(session) {
   sessionStorage.setItem(

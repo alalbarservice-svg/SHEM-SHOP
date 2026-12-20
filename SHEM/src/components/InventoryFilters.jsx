@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { recordCampaignLanding } from "../experience";
 export function InventoryFilters({
   products,
   he = true,
@@ -80,6 +81,7 @@ export function MeasurementChoice() {
   const choose = (value) => {
     sessionStorage.setItem("shem-analytics-consent", value);
     setChoice(value);
+    if (value === "yes") recordCampaignLanding();
   };
   return (
     <aside className="measurement-choice" dir="rtl" aria-label="העדפות מדידה">

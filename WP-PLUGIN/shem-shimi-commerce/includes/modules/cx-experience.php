@@ -8,8 +8,8 @@ final class Scc_Cx_Experience {
     const EVENTS = ['product_view', 'cart_add', 'checkout_start', 'review_ready', 'checkout_error', 'payment_open', 'purchase_confirmed', 'search_empty', 'help_open', 'instagram_click', 'campaign_landing'];
     /** Events shown per campaign in the admin report (Instagram funnel). */
     const FUNNEL = ['campaign_landing', 'instagram_click', 'product_view', 'cart_add', 'checkout_start', 'purchase_confirmed'];
-    /** utm value: lower-case letters, digits, _ and - only, 1-40 chars; anything else is dropped (never stored). */
-    private static function attr($v): string { return is_string($v) && preg_match('/^[a-z0-9_-]{1,40}$/', strtolower(trim($v))) ? strtolower(trim($v)) : ''; }
+    /** utm value: lower-case letters, digits, _ and - only, 1-40 chars, at least one letter (no bare numbers such as phones); anything else is dropped (never stored). */
+    private static function attr($v): string { return is_string($v) && preg_match('/^(?=.*[a-z])[a-z0-9_-]{1,40}$/', strtolower(trim($v))) ? strtolower(trim($v)) : ''; }
 
     public static function help(Scc_Request $r): Scc_Response {
         $items = Scc_Cx::setting('help')['items'] ?? null;

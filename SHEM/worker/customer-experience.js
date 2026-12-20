@@ -639,7 +639,7 @@ export async function customerExperience(request, env, admin = false) {
     };
     // Instagram funnel attribution: utm values only, lower-case [a-z0-9_-]{1,40}; anything else is dropped.
     const attr = (v) =>
-      /^[a-z0-9_-]{1,40}$/.test(String(v ?? "").trim().toLowerCase())
+      /^(?=.*[a-z])[a-z0-9_-]{1,40}$/.test(String(v ?? "").trim().toLowerCase())
         ? String(v).trim().toLowerCase()
         : "";
     if (typeof d.source === "string" && attr(d.source))

@@ -17,6 +17,7 @@ const metrics = {
 // Instagram funnel per source and campaign: how many arrived, clicked through, added to cart and bought.
 const funnelColumns = [
   ["campaign_landing", "כניסות"],
+  ["instagram_click", "לחיצות לאינסטגרם"],
   ["product_view", "צפיות במוצר"],
   ["cart_add", "הוספות לסל"],
   ["checkout_start", "כניסות לרכישה"],

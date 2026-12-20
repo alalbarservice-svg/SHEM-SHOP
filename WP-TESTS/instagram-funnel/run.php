@@ -20,6 +20,8 @@ $r = $post('shem', ['sessionId' => $sid, 'event' => 'instagram_click', 'consent'
 $d = stored($r);
 check(($r['status'] ?? null) === 201 && ($d['detail']['route'] ?? '') === 'home', 'SHEM instagram_click accepted with route');
 check(!isset($d['detail']['source']) && !str_contains(json_encode($d), 'script'), 'SHEM invalid utm values dropped, not stored');
+$r = $post('shem', ['sessionId' => $sid, 'event' => 'campaign_landing', 'consent' => true, 'source' => 'ig', 'campaign' => '0501234567']);
+check(($r['status'] ?? null) === 201 && (stored($r)['detail']['campaign'] ?? 'x') === '' && !str_contains(json_encode(stored($r)), '0501234567'), 'SHEM bare-digit utm value (phone) never stored');
 $r = $post('shem', ['sessionId' => $sid, 'event' => 'instagram_click', 'consent' => false]);
 check(($r['status'] ?? null) === 400 && empty($r['db_after']['wp_scc_cx_events']), 'SHEM no consent -> 400, nothing stored');
 $r = $post('shem', ['sessionId' => $sid, 'event' => 'instagram_dm', 'consent' => true]);

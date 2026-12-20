@@ -45,3 +45,22 @@ test("landing pending at the time of another consented event is sent first, once
   experienceEvent("instagram_click", { route: "home" });
   assert.deepEqual(sent.map((s) => s.body.event), ["campaign_landing", "product_view", "instagram_click"]);
 });
+test("reloading the same campaign URL in the tab does not send a second landing; a new campaign does", () => {
+  sent.length = 0;
+  captureAttribution("?utm_source=instagram&utm_medium=bio");
+  recordCampaignLanding();
+  assert.equal(captureAttribution("?utm_source=instagram&utm_medium=bio"), null);
+  recordCampaignLanding();
+  captureAttribution("?utm_source=instagram&utm_medium=story&utm_campaign=drop2");
+  recordCampaignLanding();
+  assert.deepEqual(sent.map((s) => [s.body.event, s.body.medium]), [["campaign_landing", "story"]]);
+});
+test("bare digits (e.g. a phone number) are never kept as a utm value", () => {
+  assert.equal(captureAttribution("?utm_source=0501234567"), null);
+  assert.deepEqual(captureAttribution("?utm_source=ig&utm_campaign=0501234567").campaign, "");
+});
+test("choosing no measurement clears the stored campaign", async () => {
+  const { clearAttribution } = await import("../src/experience.js");
+  clearAttribution();
+  assert.deepEqual(currentAttribution(), {});
+});

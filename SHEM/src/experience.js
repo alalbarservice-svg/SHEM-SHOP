@@ -149,7 +149,8 @@ const attrValue = (v) => {
   const s = String(v || "")
     .trim()
     .toLowerCase();
-  return /^[a-z0-9_-]{1,40}$/.test(s) ? s : "";
+  // must contain a letter, so a phone number or other bare digits is never kept
+  return /^(?=.*[a-z])[a-z0-9_-]{1,40}$/.test(s) ? s : "";
 };
 export function captureAttribution(search = location.search) {
   try {
@@ -161,12 +162,18 @@ export function captureAttribution(search = location.search) {
       medium: attrValue(q.get("utm_medium")),
       campaign: attrValue(q.get("utm_campaign")),
     };
+    // A reload of the same campaign URL in this tab is not a new landing.
+    if (sessionStorage.getItem(ATTR_KEY) === JSON.stringify(attr)) return null;
     sessionStorage.setItem(ATTR_KEY, JSON.stringify(attr));
     sessionStorage.setItem(ATTR_PENDING, "1");
     return attr;
   } catch {
     return null;
   }
+}
+export function clearAttribution() {
+  sessionStorage.removeItem(ATTR_KEY);
+  sessionStorage.removeItem(ATTR_PENDING);
 }
 export function currentAttribution() {
   try {

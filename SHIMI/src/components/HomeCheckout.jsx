@@ -249,6 +249,26 @@ export function HomeCheckout({
             <input
               required={!["apartment", "postcode"].includes(k)}
               type={k === "email" ? "email" : k === "phone" ? "tel" : "text"}
+              autoComplete={
+                {
+                  name: "shipping name",
+                  email: "email",
+                  phone: "tel",
+                  city: "shipping address-level2",
+                  street: "shipping street-address",
+                  apartment: "shipping address-line2",
+                  postcode: "shipping postal-code",
+                }[k]
+              }
+              inputMode={
+                k === "phone"
+                  ? "tel"
+                  : k === "postcode"
+                    ? "numeric"
+                    : k === "email"
+                      ? "email"
+                      : undefined
+              }
               value={customer[k] || ""}
               onChange={(e) =>
                 setCustomer({ ...customer, [k]: e.target.value })

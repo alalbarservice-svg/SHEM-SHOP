@@ -5,7 +5,11 @@ if (SCC_ROLE !== 'shem') return;
 require_once __DIR__ . '/cx-base.php';
 
 final class Scc_Cx_Experience {
-    const EVENTS = ['product_view', 'cart_add', 'checkout_start', 'review_ready', 'checkout_error', 'payment_open', 'purchase_confirmed', 'search_empty', 'help_open'];
+    const EVENTS = ['product_view', 'cart_add', 'checkout_start', 'review_ready', 'checkout_error', 'payment_open', 'purchase_confirmed', 'search_empty', 'help_open', 'instagram_click', 'campaign_landing'];
+    /** Events shown per campaign in the admin report (Instagram funnel). */
+    const FUNNEL = ['campaign_landing', 'instagram_click', 'product_view', 'cart_add', 'checkout_start', 'purchase_confirmed'];
+    /** utm value: lower-case letters, digits, _ and - only, 1-40 chars, at least one letter (no bare numbers such as phones); anything else is dropped (never stored). */
+    private static function attr($v): string { return is_string($v) && preg_match('/^(?=.*[a-z])[a-z0-9_-]{1,40}$/', strtolower(trim($v))) ? strtolower(trim($v)) : ''; }
 
     public static function help(Scc_Request $r): Scc_Response {
         $items = Scc_Cx::setting('help')['items'] ?? null;
@@ -42,6 +46,8 @@ final class Scc_Cx_Experience {
             'productId' => is_string($d['productId'] ?? null) && preg_match('/^[a-zA-Z0-9_-]{1,100}$/', $d['productId']) ? $d['productId'] : '',
             'reason' => is_string($d['reason'] ?? null) && in_array($d['reason'], $reasons, true) ? $d['reason'] : '',
         ];
+        $source = self::attr($d['source'] ?? null);
+        if ($source !== '') $detail += ['source' => $source, 'medium' => self::attr($d['medium'] ?? null), 'campaign' => self::attr($d['campaign'] ?? null)];
         Scc_Docs::put('cx_events', $sid . '|' . wp_generate_uuid4(), ['sessionId' => $sid, 'event' => $d['event'], 'detail' => $detail, 'createdAt' => Scc_Cx::stamp()]);
         $wpdb->query($wpdb->prepare("DELETE FROM $t WHERE updated_at < %s", gmdate('c', time() - 90 * 86400)));
         return Scc_Cx::reply(['recorded' => true], 201);
@@ -53,6 +59,10 @@ final class Scc_Cx_Experience {
         $since = gmdate('c', time() - 30 * 86400);
         $ev = $wpdb->get_results($wpdb->prepare('SELECT ' . Scc_Cx::json_col('event') . ' AS event, COUNT(*) AS events, COUNT(DISTINCT ' . Scc_Cx::json_col('sessionId') . ') AS sessions FROM ' . Scc_Docs::t('cx_events') . ' WHERE updated_at > %s GROUP BY event', $since), ARRAY_A);
         $events = array_map(fn($x) => ['event' => $x['event'], 'events' => (int) $x['events'], 'sessions' => (int) $x['sessions']], $ev);
+        $src = Scc_Cx::json_col('detail.source'); $camp = Scc_Cx::json_col('detail.campaign');
+        $in = implode(',', array_fill(0, count(self::FUNNEL), '%s'));
+        $cr = $wpdb->get_results($wpdb->prepare('SELECT ' . $src . ' AS source, ' . $camp . ' AS campaign, ' . Scc_Cx::json_col('event') . ' AS event, COUNT(*) AS events, COUNT(DISTINCT ' . Scc_Cx::json_col('sessionId') . ') AS sessions FROM ' . Scc_Docs::t('cx_events') . " WHERE updated_at > %s AND $src IS NOT NULL AND $src <> '' AND " . Scc_Cx::json_col('event') . " IN ($in) GROUP BY source, campaign, event", $since, ...self::FUNNEL), ARRAY_A) ?: [];
+        $campaigns = array_map(fn($x) => ['source' => (string) $x['source'], 'campaign' => (string) ($x['campaign'] ?? ''), 'event' => $x['event'], 'events' => (int) $x['events'], 'sessions' => (int) $x['sessions']], $cr);
         $rq = $wpdb->get_results($wpdb->prepare('SELECT ' . Scc_Cx::json_col('type') . ' AS type, COUNT(*) AS count FROM ' . Scc_Docs::t('requests') . ' WHERE updated_at > %s GROUP BY type', $since), ARRAY_A);
         $requests = array_map(fn($x) => ['type' => $x['type'], 'count' => (int) $x['count']], $rq);
         return Scc_Cx::reply([
@@ -62,6 +72,7 @@ final class Scc_Cx_Experience {
                 'siteAlertsEnabled' => ($c['siteAlertsEnabled'] ?? null) !== false,
             ],
             'events' => $events,
+            'campaigns' => $campaigns,
             'requests' => $requests,
             'externalMessagingConnected' => false,
             'trackingConnected' => Scc_Cx_Shipment::secret() !== '',

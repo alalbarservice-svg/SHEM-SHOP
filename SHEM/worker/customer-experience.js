@@ -594,6 +594,8 @@ export async function customerExperience(request, env, admin = false) {
         "purchase_confirmed",
         "search_empty",
         "help_open",
+        "instagram_click",
+        "campaign_landing",
       ];
     if (
       d.consent !== true ||
@@ -635,6 +637,17 @@ export async function customerExperience(request, env, admin = false) {
         ? d.reason
         : "",
     };
+    // Instagram funnel attribution: utm values only, lower-case [a-z0-9_-]{1,40}; anything else is dropped.
+    const attr = (v) =>
+      /^(?=.*[a-z])[a-z0-9_-]{1,40}$/.test(String(v ?? "").trim().toLowerCase())
+        ? String(v).trim().toLowerCase()
+        : "";
+    if (typeof d.source === "string" && attr(d.source))
+      Object.assign(detail, {
+        source: attr(d.source),
+        medium: typeof d.medium === "string" ? attr(d.medium) : "",
+        campaign: typeof d.campaign === "string" ? attr(d.campaign) : "",
+      });
     await env.DB.prepare(
       "INSERT INTO cx_events(id,session_id,event,detail,created_at) VALUES(?,?,?,?,?)",
     )
@@ -669,6 +682,19 @@ export async function customerExperience(request, env, admin = false) {
     )
       .bind(since)
       .all();
+    const funnel = [
+      "campaign_landing",
+      "instagram_click",
+      "product_view",
+      "cart_add",
+      "checkout_start",
+      "purchase_confirmed",
+    ];
+    const campaigns = await env.DB.prepare(
+      `SELECT json_extract(detail,'$.source') AS source,COALESCE(json_extract(detail,'$.campaign'),'') AS campaign,event,COUNT(*) AS events,COUNT(DISTINCT session_id) AS sessions FROM cx_events WHERE created_at>? AND COALESCE(json_extract(detail,'$.source'),'')<>'' AND event IN (${funnel.map(() => "?").join(",")}) GROUP BY source,campaign,event`,
+    )
+      .bind(since, ...funnel)
+      .all();
     const requests = await env.DB.prepare(
       "SELECT json_extract(data,'$.type') AS type,COUNT(*) AS count FROM requests WHERE updated_at>? GROUP BY type",
     )
@@ -681,6 +707,7 @@ export async function customerExperience(request, env, admin = false) {
         siteAlertsEnabled: config.siteAlertsEnabled !== false,
       },
       events: events.results,
+      campaigns: campaigns.results,
       requests: requests.results,
       externalMessagingConnected: false,
       trackingConnected: !!env.SHIPPING_WEBHOOK_SECRET,

@@ -405,6 +405,71 @@ test("customer account, private guest order, unchanged A4 invoice, stock alerts,
       1,
     );
     assert.equal(report.externalMessagingConnected, false);
+    // Instagram funnel: campaign_landing / instagram_click with utm attribution; bad utm values and extra fields are dropped.
+    await call(
+      "/api/experience/events",
+      "POST",
+      {
+        sessionId: "instagram-session-12345",
+        event: "campaign_landing",
+        consent: true,
+        source: "Instagram",
+        medium: "bio",
+        campaign: "winter-26",
+        customerEmail: "PRIVATE-DO-NOT-STORE",
+      },
+      {},
+      201,
+    );
+    await call(
+      "/api/experience/events",
+      "POST",
+      {
+        sessionId: "instagram-session-12345",
+        event: "instagram_click",
+        consent: true,
+        route: "home",
+        source: "<script>",
+        campaign: "x".repeat(41),
+        medium: "0501234567",
+      },
+      {},
+      201,
+    );
+    await call(
+      "/api/experience/events",
+      "POST",
+      {
+        sessionId: "instagram-session-12345",
+        event: "instagram_dm",
+        consent: true,
+      },
+      {},
+      400,
+    );
+    const landing = JSON.parse(
+      (
+        await DB.prepare(
+          "SELECT detail FROM cx_events WHERE event='campaign_landing'",
+        ).first()
+      ).detail,
+    );
+    assert.deepEqual(
+      [landing.source, landing.medium, landing.campaign],
+      ["instagram", "bio", "winter-26"],
+    );
+    const click = (
+      await DB.prepare(
+        "SELECT detail FROM cx_events WHERE event='instagram_click'",
+      ).first()
+    ).detail;
+    assert.equal(click.includes("source"), false);
+    assert.equal(click.includes("script"), false);
+    const funnel = await get("/api/admin/experience", admin);
+    assert.deepEqual(
+      funnel.campaigns.map((c) => [c.source, c.campaign, c.event, c.sessions]),
+      [["instagram", "winter-26", "campaign_landing", 1]],
+    );
     await DB.prepare(
       "UPDATE products SET data=json_set(data,'$.stock',0,'$.sizeStock.M',0) WHERE id=?",
     )

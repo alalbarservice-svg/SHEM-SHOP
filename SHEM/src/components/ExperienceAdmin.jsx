@@ -11,7 +11,30 @@ const metrics = {
   checkout_error: "תקלות רכישה",
   search_empty: "חיפוש ללא תוצאות",
   help_open: "פתיחת תשובה",
+  campaign_landing: "כניסה מקמפיין (UTM)",
+  instagram_click: "לחיצה על האינסטגרם באתר",
 };
+// Instagram funnel per source and campaign: how many arrived, clicked through, added to cart and bought.
+const funnelColumns = [
+  ["campaign_landing", "כניסות"],
+  ["instagram_click", "לחיצות לאינסטגרם"],
+  ["product_view", "צפיות במוצר"],
+  ["cart_add", "הוספות לסל"],
+  ["checkout_start", "כניסות לרכישה"],
+  ["purchase_confirmed", "רכישות"],
+];
+function campaignRows(campaigns = []) {
+  const rows = {};
+  for (const c of campaigns) {
+    const key = `${c.source}|${c.campaign || ""}`;
+    rows[key] ??= { source: c.source, campaign: c.campaign || "", counts: {} };
+    rows[key].counts[c.event] = c.sessions || 0;
+  }
+  return Object.values(rows).sort(
+    (a, b) =>
+      (b.counts.campaign_landing || 0) - (a.counts.campaign_landing || 0),
+  );
+}
 export function ExperienceAdmin() {
   const [data, setData] = useState(null),
     [error, setError] = useState(""),
@@ -240,6 +263,35 @@ export function ExperienceAdmin() {
               </tbody>
             </table>
           </div>
+          <h3>הגעה מקמפיינים (אינסטגרם ועוד) - 30 ימים, ביקורים שנמדדו</h3>
+          {campaignRows(data.campaigns).length ? (
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>מקור</th>
+                    <th>קמפיין</th>
+                    {funnelColumns.map(([event, label]) => (
+                      <th key={event}>{label}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {campaignRows(data.campaigns).map((r) => (
+                    <tr key={`${r.source}|${r.campaign}`}>
+                      <td dir="ltr">{r.source}</td>
+                      <td dir="ltr">{r.campaign || "-"}</td>
+                      {funnelColumns.map(([event]) => (
+                        <td key={event}>{r.counts[event] || 0}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p>אין עדיין הגעות מקמפיינים בתקופה הזאת.</p>
+          )}
           <h3>פניות שירות</h3>
           {data.requests.map((r) => (
             <p key={r.type}>

@@ -33,6 +33,8 @@ import {
   imgVariants,
   SIZES,
   experienceEvent,
+  captureAttribution,
+  recordCampaignLanding,
 } from "./experience";
 import "./components/experience.css";
 import { useState, useEffect, useRef } from "react";
@@ -184,6 +186,10 @@ export function App() {
     };
     window.addEventListener("hashchange", onRoute);
     return () => window.removeEventListener("hashchange", onRoute);
+  }, []);
+  // Instagram funnel: remember utm_* from the landing URL for this tab; recorded only with measurement consent.
+  useEffect(() => {
+    if (captureAttribution()) recordCampaignLanding();
   }, []);
   useEffect(() => {
     document.documentElement.dir = he ? "rtl" : "ltr";
@@ -1626,6 +1632,18 @@ export function App() {
           }
           target="_blank"
           rel="noopener noreferrer"
+          onClick={() =>
+            experienceEvent("instagram_click", {
+              route:
+                route === "/"
+                  ? "home"
+                  : route.startsWith("/product/")
+                    ? "product"
+                    : route === "/shop" || route.startsWith("/collection/")
+                      ? "shop"
+                      : "other",
+            })
+          }
           aria-label={
             (storeContent.operations?.instagram || "new.shem").replace(
               /^@/,

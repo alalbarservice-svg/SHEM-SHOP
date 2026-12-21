@@ -1598,10 +1598,14 @@ export function App() {
           </section>
         )}
       </main>
-      <section className="newsletter" inert={panel ? true : undefined}>
+      <section
+        className="newsletter"
+        aria-labelledby="newsletter-title"
+        inert={panel ? true : undefined}
+      >
         <div>
           <span className="eyebrow">THE INNER CIRCLE</span>
-          <h2>
+          <h2 id="newsletter-title">
             {t("להישאר בעניינים. בסטייל.", "Stay in the know. In style.")}
           </h2>
           <p>

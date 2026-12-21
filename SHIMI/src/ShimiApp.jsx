@@ -214,6 +214,18 @@ export function App() {
       live = false;
     };
   }, [cart, shipping, code]);
+  // Page title per route (SC 2.4.2), same pattern as SHEM: the page's own h1, or the store name on the home page.
+  useEffect(() => {
+    if (route.startsWith("/admin")) return;
+    const id = setTimeout(() => {
+      const heading =
+        route === "/"
+          ? ""
+          : document.querySelector("#main h1")?.textContent?.trim();
+      document.title = heading ? `${heading} | SHIMI` : "SHIMI | חנות בייסיק";
+    }, 200);
+    return () => clearTimeout(id);
+  }, [route, products, loading]);
   if (route.startsWith("/admin")) return <Admin route={route} />;
   const product = products.find((p) => p.id === route.split("/")[2]),
     op = content.operations || {},
@@ -265,10 +277,17 @@ export function App() {
   const fresh = products.slice(0, 8);
   return (
     <div className="shimi-app" dir="rtl">
-      <a className="skip" href="#main">
+      <a
+        className="skip"
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById("main")?.focus();
+        }}
+      >
         דילוג לתוכן
       </a>
-      <p className="topbar">
+      <p className="topbar" role="region" aria-label="הודעת האתר">
         {PREVIEW
           ? "תצוגה מקדימה לאישור - הרכישה אינה פעילה"
           : "קטלוג הדגמה - הפריטים והתמונות להמחשה. הרכישה אינה פעילה."}
@@ -292,7 +311,7 @@ export function App() {
           </a>
         )}
       </header>
-      <main id="main">
+      <main id="main" tabIndex={-1}>
         {error && (
           <p className="notice" role="alert">
             {error}

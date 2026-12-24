@@ -94,7 +94,8 @@ const hasShownStock = (p) =>
 export function App() {
   const [checkoutLocked, setCheckoutLocked] = useState(false);
   const originalCart = useRef(stored("shem-cart", [])),
-    hydratedCart = useRef(false);
+    hydratedCart = useRef(false),
+    catalogueLoaded = useRef(false);
   const [route, setRoute] = useState(
       location.hash.slice(1) ||
         (location.pathname === "/admin.html" ? "/admin" : "/"),
@@ -107,6 +108,7 @@ export function App() {
     [collections, setCollections] = useState([]),
     [catalogueConnected, setCatalogueConnected] = useState(false),
     [catalogueStatus, setCatalogueStatus] = useState("loading"),
+    [catalogueAttempt, setCatalogueAttempt] = useState(0),
     [couponCode, setCouponCode] = useState(""),
     [quote, setQuote] = useState(null);
   useEffect(() => {
@@ -116,6 +118,7 @@ export function App() {
         return r.json();
       })
       .then((data) => {
+        catalogueLoaded.current = true;
         setCatalogueStatus("ready");
         if (data?.configured) {
           setProducts(data.products);
@@ -126,7 +129,10 @@ export function App() {
           }
         }
       })
-      .catch(() => setCatalogueStatus("error"));
+      .catch(() => {
+        // A failed refresh keeps the catalogue that was already loaded.
+        if (!catalogueLoaded.current) setCatalogueStatus("error");
+      });
     fetch("/api/collections")
       .then((r) => (r.ok ? r.json() : []))
       .then(setCollections)
@@ -140,7 +146,7 @@ export function App() {
         }
       })
       .catch(() => {});
-  }, [route]);
+  }, [route, catalogueAttempt]);
   useEffect(() => {
     setCheckoutLocked(false);
   }, [route]);
@@ -195,6 +201,7 @@ export function App() {
       setError("");
       setPickSize(false);
       setReview(false);
+      setPanel(null);
       window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", onRoute);
@@ -292,8 +299,13 @@ export function App() {
     standardPrice = storeContent.operations?.standardPrice ?? 49,
     expressPrice = storeContent.operations?.expressPrice ?? 199;
   const shippingCopy = t(
-    `שליח עד הבית: עד ${standardDays} ימי עסקים, ${standardPrice}₪. משלוח מהיר: עד ${expressDays} ימי עסקים, ${expressPrice}₪ (תלוי אזור).`,
-    `Home delivery: up to ${standardDays} business days, ₪${standardPrice}. Express: up to ${expressDays} business days, ₪${expressPrice} (depends on area).`,
+    deliveryChoices(storeContent.operations || {})
+      .map(
+        ([, , price, title, days, note]) =>
+          `${title}: ${days}, ${money(price)}${note ? ` (${note})` : ""}.`,
+      )
+      .join("\n"),
+    `Home delivery: up to ${standardDays} business days, ${money(standardPrice)}.\nExpress: up to ${expressDays} business days, ${money(expressPrice)} (depends on area).`,
   );
   const quoteSignature = JSON.stringify({
     items: cart,
@@ -398,13 +410,15 @@ export function App() {
   const designerGate = catalogueStatus === "ready" && catalogueConnected;
   // The "brand shown only with a piece in stock" rule applies in every mode except while loading.
   const catalogueLoading = catalogueStatus === "loading";
-  const brandsReady = !catalogueLoading;
+  // The catalogue could not be loaded: no built-in demo piece is shown or sold, only a message.
+  const catalogueFailed = catalogueStatus === "error";
+  const brandsReady = !catalogueLoading && !catalogueFailed;
   const shownDesigners = !brandsReady
     ? []
     : visibleDesigners(products, designerGate);
   const shownSlugs = new Set(shownDesigners.map((d) => d.slug));
   // While loading no brand is known to be in stock, so no product card is shown anywhere.
-  const listedProducts = catalogueLoading
+  const listedProducts = !brandsReady
     ? []
     : products.filter((p) => {
         const d = designerFor(p.brand);
@@ -447,7 +461,7 @@ export function App() {
     products,
     storeContent.itemTypes,
   ]);
-  const current = catalogueLoading
+  const current = !brandsReady
     ? undefined
     : products.find((p) => route === `/product/${p.id}`);
   useEffect(() => {
@@ -651,8 +665,48 @@ export function App() {
   );
   const card = (p) => cardFor(p, false);
   const compactCard = (p) => cardFor(p, true);
+  const retryCatalogue = () => {
+    setCatalogueStatus("loading");
+    setCatalogueAttempt((n) => n + 1);
+  };
+  const catalogueNotice = (
+    <div className="catalogue-error" role="alert">
+      <h2>{t("לא הצלחנו לטעון את הפריטים", "We could not load the pieces")}</h2>
+      <p>
+        {t(
+          "בדקו את החיבור לאינטרנט ונסו שוב. הסל שלך נשמר.",
+          "Check your connection and try again. Your bag is saved.",
+        )}
+      </p>
+      <button className="button dark" onClick={retryCatalogue}>
+        {t("ניסיון חוזר", "Try again")}
+      </button>
+    </div>
+  );
+  const catalogueSkeleton = (
+    <div
+      className="product-grid catalogue-skeleton"
+      role="group"
+      aria-busy="true"
+      aria-label={t("טוענים את הקולקציה", "Loading the collection")}
+    >
+      {[0, 1, 2, 3].map((i) => (
+        <div className="skeleton-card" aria-hidden="true" key={i}>
+          <div className="skeleton-picture" />
+          <i />
+          <i />
+        </div>
+      ))}
+    </div>
+  );
   const cartContent = (inDrawer = false) =>
-    cart.length ? (
+    catalogueFailed ? (
+      catalogueNotice
+    ) : catalogueLoading && originalCart.current.length > 0 ? (
+      <p className="empty" role="status">
+        {t("טוענים את הסל", "Loading your bag")}
+      </p>
+    ) : cart.length ? (
       <>
         <div className="cart-items">
           {cart.map((c, i) => {
@@ -932,7 +986,7 @@ export function App() {
                 ))}
               </nav>
             )}
-            {(catalogueLoading || featured.length > 0) && (
+            {(!brandsReady || featured.length > 0) && (
               <section className="home-featured">
                 <div className="home-featured-heading">
                   <h2>{t("מהקולקציה", "From the collection")}</h2>
@@ -941,23 +995,9 @@ export function App() {
                   </button>
                 </div>
                 {catalogueLoading ? (
-                  <div
-                    className="product-grid catalogue-skeleton"
-                    role="group"
-                    aria-busy="true"
-                    aria-label={t(
-                      "טוענים את הקולקציה",
-                      "Loading the collection",
-                    )}
-                  >
-                    {[0, 1, 2, 3].map((i) => (
-                      <div className="skeleton-card" aria-hidden="true" key={i}>
-                        <div className="skeleton-picture" />
-                        <i />
-                        <i />
-                      </div>
-                    ))}
-                  </div>
+                  catalogueSkeleton
+                ) : catalogueFailed ? (
+                  catalogueNotice
                 ) : (
                   <div className="product-grid">{featured.map(card)}</div>
                 )}
@@ -970,7 +1010,7 @@ export function App() {
               designers={shownDesigners}
               gate={designerGate}
             />
-            {!catalogueLoading && (
+            {brandsReady && (
               <section className="selection clearance">
                 <div className="section-heading">
                   <div>
@@ -1064,8 +1104,8 @@ export function App() {
                 <h3>{t("משלוח עד הבית", "Delivered to your door")}</h3>
                 <p>
                   {t(
-                    `עד ${standardDays} ימי עסקים · ${standardPrice}₪`,
-                    `Up to ${standardDays} business days · ₪${standardPrice}`,
+                    `${deliveryChoices(storeContent.operations || {})[0][4]} · ${money(standardPrice)}`,
+                    `Up to ${standardDays} business days · ${money(standardPrice)}`,
                   )}
                 </p>
               </div>
@@ -1144,10 +1184,12 @@ export function App() {
             </h1>
             {catalogueStatus !== "ready" ? (
               <p role="status">
-                {t(
-                  "בודקים את פרטי הקטלוג. אפשר לנסות שוב אם הטעינה לא הושלמה.",
-                  "Loading catalogue details. Retry if loading does not complete.",
-                )}
+                {catalogueFailed
+                  ? t(
+                      "בדקו את החיבור לאינטרנט ונסו שוב.",
+                      "Check your connection and try again.",
+                    )
+                  : t("בודקים את פרטי הקטלוג.", "Loading catalogue details.")}
               </p>
             ) : (
               <a className="button dark" href="#/shop">
@@ -1155,7 +1197,10 @@ export function App() {
               </a>
             )}
             {catalogueStatus === "error" && (
-              <button className="button dark" onClick={() => location.reload()}>
+              <button
+                className="button dark catalogue-retry"
+                onClick={retryCatalogue}
+              >
                 {t("ניסיון חוזר", "Retry")}
               </button>
             )}
@@ -1407,7 +1452,7 @@ export function App() {
                 )}
                 <details open>
                   <summary>{t("משלוח", "Delivery")}</summary>
-                  <p>{shippingCopy}</p>
+                  <p className="delivery-copy">{shippingCopy}</p>
                 </details>
                 <details>
                   <summary>
@@ -1437,7 +1482,15 @@ export function App() {
           </section>
         ) : currentDesigner ? (
           catalogueStatus === "loading" || currentDesignerHidden ? (
-            <section className="page catalogue" aria-busy="true" />
+            <section className="page catalogue catalogue-loading">
+              <h1 className="sr-only">{currentDesigner.name}</h1>
+              {catalogueSkeleton}
+            </section>
+          ) : catalogueFailed ? (
+            <section className="page catalogue">
+              <h1 className="sr-only">{currentDesigner.name}</h1>
+              {catalogueNotice}
+            </section>
           ) : (
             <DesignerPage
               key={currentDesigner.slug}
@@ -1495,64 +1548,76 @@ export function App() {
                   ? t("המועדפים שלך", "Your wishlist")
                   : collection?.title || t("הקולקציה", "The collection")}
               </h1>
-              <span role="status">{pieces(filtered.length)}</span>
+              {!catalogueFailed && (
+                <span role="status">{pieces(filtered.length)}</span>
+              )}
             </div>
-            <FilterBar
-              he={he}
-              products={listedProducts}
-              brands={brandOptions}
-              categories={categoryOptions}
-              query={query}
-              onQuery={setQuery}
-              size={filterSize}
-              onSize={setFilterSize}
-              color={filterColor}
-              onColor={setFilterColor}
-              onlyStock={onlyStock}
-              onStock={setOnlyStock}
-              max={max}
-              onMax={setMax}
-              sort={sort}
-              onSort={setSort}
-              count={filtered.length}
-              onClear={clearFilters}
-            />
-            {query && (
-              <p className="catalogue-query">
-                {t("תוצאות עבור", "Results for")}: “{query}”
-              </p>
-            )}
-            {filtered.length ? (
-              <div className="product-grid">{filtered.map(card)}</div>
+            {catalogueFailed ? (
+              catalogueNotice
             ) : (
-              <div className="empty">
-                <h2>{t("לא נמצאו פריטים", "No pieces found")}</h2>
-                <p>
+              <>
+                <FilterBar
+                  key={route}
+                  he={he}
+                  products={listedProducts}
+                  brands={brandOptions}
+                  categories={categoryOptions}
+                  query={query}
+                  onQuery={setQuery}
+                  size={filterSize}
+                  onSize={setFilterSize}
+                  color={filterColor}
+                  onColor={setFilterColor}
+                  onlyStock={onlyStock}
+                  onStock={setOnlyStock}
+                  max={max}
+                  onMax={setMax}
+                  sort={sort}
+                  onSort={setSort}
+                  count={filtered.length}
+                  onClear={clearFilters}
+                />
+                {query && (
+                  <p className="catalogue-query">
+                    {t("תוצאות עבור", "Results for")}: “{query}”
+                  </p>
+                )}
+                {filtered.length ? (
+                  <div className="product-grid">{filtered.map(card)}</div>
+                ) : (
+                  <div className="empty">
+                    <h2>{t("לא נמצאו פריטים", "No pieces found")}</h2>
+                    <p>
+                      {t(
+                        "נסה לשנות סינון או לשמור פריטים במועדפים.",
+                        "Try adjusting filters or saving pieces to your wishlist.",
+                      )}
+                    </p>
+                    <button className="button dark" onClick={clearFilters}>
+                      {t("ניקוי הסינון", "Clear filters")}
+                    </button>
+                    <h3>
+                      {t(
+                        "אולי הפריטים האלה יתאימו",
+                        "You may like these pieces",
+                      )}
+                    </h3>
+                    <div className="product-grid">
+                      {listedProducts
+                        .filter((p) => p.stock > 0)
+                        .slice(0, 4)
+                        .map(card)}
+                    </div>
+                  </div>
+                )}
+                <p className="demo-note">
                   {t(
-                    "נסה לשנות סינון או לשמור פריטים במועדפים.",
-                    "Try adjusting filters or saving pieces to your wishlist.",
+                    "קטלוג הדגמה לצורך בדיקת הממשק.",
+                    "Demo catalogue for interface testing.",
                   )}
                 </p>
-                <button className="button dark" onClick={clearFilters}>
-                  {t("ניקוי הסינון", "Clear filters")}
-                </button>
-                <h3>
-                  {t("אולי הפריטים האלה יתאימו", "You may like these pieces")}
-                </h3>
-                <div className="product-grid">
-                  {listedProducts
-                    .filter((p) => p.stock > 0)
-                    .slice(0, 4)
-                    .map(card)}
-                </div>
-              </div>
+              </>
             )}
-            <p className="demo-note">
-              {t(
-                "קטלוג הדגמה לצורך בדיקת הממשק.",
-                "Demo catalogue for interface testing.",
-              )}
-            </p>
           </section>
         ) : route === "/cart" ? (
           <section className="page narrow">
@@ -1563,13 +1628,13 @@ export function App() {
           <section className="page checkout">
             <div className="catalogue-heading">
               <h1>{t("פרטי ההזמנה", "Order details")}</h1>
-              {cart.length > 0 && !checkoutLocked && (
+              {cart.length > 0 && brandsReady && !checkoutLocked && (
                 <a href="#/cart" className="text-link">
                   {t("עריכת הסל", "Edit bag")}
                 </a>
               )}
             </div>
-            {!cart.length &&
+            {(!cart.length || !brandsReady) &&
             !sessionStorage.getItem("shem-checkout-session") ? (
               cartContent()
             ) : (
@@ -1731,7 +1796,7 @@ export function App() {
             ) : (
               <>
                 <h2>{t("משלוח עד הבית", "Home delivery")}</h2>
-                <p>{shippingCopy}</p>
+                <p className="delivery-copy">{shippingCopy}</p>
                 <h2>{t("החלפות והחזרות", "Exchanges & returns")}</h2>
                 <p>
                   {t(
@@ -1964,6 +2029,7 @@ export function App() {
                     {t("חיפוש", "Search")}
                   </button>
                 </form>
+                {catalogueFailed && catalogueNotice}
                 {listedProducts
                   .filter((p) => matchesSearch(p, query))
                   .map((p) => (

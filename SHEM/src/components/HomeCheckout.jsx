@@ -12,17 +12,26 @@ const savedSession = () => {
 export function deliveryChoices(operations = {}) {
   const max = operations.standardDays ?? 7,
     min = Math.min(operations.standardMinDays ?? 5, max),
-    fast = operations.expressDays ?? 1;
+    fast = operations.expressDays ?? 1,
+    standardDays = `${min === max ? max : min + "-" + max} ימי עסקים`,
+    expressDays = fast === 1 ? "יום עסקים אחד" : fast + " ימי עסקים";
+  // [key, full label, price, title, days, note]: one source for every delivery text in the store.
   return [
     [
       "standard",
-      `שליח עד הבית - ${min === max ? max : min + "-" + max} ימי עסקים`,
+      `שליח עד הבית - ${standardDays}`,
       operations.standardPrice ?? 49,
+      "שליח עד הבית",
+      standardDays,
+      "",
     ],
     [
       "express",
-      `שליח עד הבית - ${fast === 1 ? "יום עסקים אחד" : fast + " ימי עסקים"} (תלוי אזור)`,
+      `שליח עד הבית - ${expressDays} (תלוי אזור)`,
       operations.expressPrice ?? 199,
+      "משלוח מהיר",
+      expressDays,
+      "תלוי אזור",
     ],
   ];
 }
@@ -512,7 +521,7 @@ export function HomeCheckout({
       ))}
       <fieldset className="checkout-group">
         <legend>משלוח</legend>
-        {deliveryChoices(operations).map(([v, l, p]) => (
+        {deliveryChoices(operations).map(([v, , p, title, days, note]) => (
           <label className="shipping-option" key={v}>
             <input
               name="delivery"
@@ -522,8 +531,11 @@ export function HomeCheckout({
               onChange={() => onShipping(v)}
             />
             <span>
-              {l}
-              <small>ימי עסקים בהתאם למדיניות המשלוחים.</small>
+              {title}
+              <small>
+                {days}
+                {note && ` (${note})`}
+              </small>
             </span>
             <b>{money(p)}</b>
           </label>

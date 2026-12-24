@@ -222,3 +222,10 @@ Built on staging: SHIMI-PAY/shimi-pay (session, PayPal create/capture, signed ca
 - Tested locally (Miniflare + Chromium): 42/42 tests (the new test fails when the cache policy is broken). Browser run of the button on 129 seeded images: 28 s, peak JS heap 26 MB, catalogue order unchanged, rollback file downloaded, undo returned 0 sets left. 26 of 129 failed to decode because the demo file public/assets/loafers.png is a truncated PNG (proved with PIL); the panel reported them and continued, as designed.
 - Home page (item 4): measured, NO code change. Live home hero is already hero-v2 WebP (~155 KB mobile). Heavy remaining files: logo-monogram.png 1.4 MB (favicon and apple-touch-icon) and the 559 KB JS bundle (now cached immutable). Resizing the logo file is a visible asset change and needs owner approval.
 - Not verified: real Safari/WebKit for the button; cache headers on the live host; the live conversion; Cloudflare edge behaviour.
+
+## Update 24.12.2026 (design upgrade, branch design/upgrade-20261224)
+- Done in the storefront source only (SHEM/src, SHIMI/src): SHEM rows 1-12, SHIMI rows 13-17.
+- Verified locally: both builds; SHEM test:all 50/50; SHIMI 19/19 over six suites; Chromium and WebKit browser checks with no failures.
+- Not verified: real phone, screen reader, real payment, live site. Server replies for the total, help and failures were simulated.
+- Open: WP-THEMES was not rebuilt; not merged; not deployed; loafers.png is a truncated file; heading order h1 to h3 on the SHIMI listing and bag (existed before).
+- Next: owner review of the before and after screens, then separate approvals for merge, theme rebuild and deploy.

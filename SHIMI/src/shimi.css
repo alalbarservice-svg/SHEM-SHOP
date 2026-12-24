@@ -1085,3 +1085,108 @@ del {
     inset: -8px -6px;
   }
 }
+
+/* ===== Small upgrade (approved by Moshe 24.12.2026). Customer area only: the admin is outside .shimi-app ===== */
+/* One round shape for every button */
+.shimi-app button,
+.shimi-app .button,
+.shimi-app .chips a,
+.shimi-app .main-nav a {
+  border-radius: 999px;
+}
+.shimi-app .button {
+  padding-inline: 24px;
+}
+.missing {
+  padding-block: 48px 24px;
+}
+.missing h1 {
+  margin: 0;
+  font-size: clamp(2rem, 4vw, 3rem);
+}
+.missing p {
+  color: var(--muted);
+}
+.quote-error {
+  margin-block: 14px;
+  border-radius: 4px;
+}
+.quote-error p {
+  margin: 6px 0 14px;
+}
+@media (max-width: 900px) {
+  /* The whole menu is always inside the screen: the buttons share the row, and wrap when there are more of them. */
+  .shimi-app .shimi-header .main-nav {
+    flex-wrap: wrap;
+    gap: 6px;
+    overflow: visible;
+  }
+  .shimi-app .shimi-header .main-nav a {
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 8px;
+    border: 1px solid var(--line);
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 760px) {
+  .shimi-app .topbar {
+    padding: 6px 16px;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+  }
+  .shimi-app .shimi-header {
+    padding-top: 2px;
+  }
+  .shimi-app .shimi-header .shimi-logo span {
+    display: none;
+  }
+  .shimi-app .shimi-header .main-nav {
+    padding: 0 16px 8px;
+  }
+  /* Product: picture, name, price and size on the first screen */
+  .shimi-app .shimi-detail {
+    gap: 10px;
+    margin-top: 0;
+    padding-top: 10px;
+  }
+  .shimi-app .shimi-detail .crumbs {
+    display: none;
+  }
+  .shimi-app .shimi-detail img {
+    display: block;
+    max-height: 38vh;
+    object-fit: contain;
+    background: var(--soft);
+  }
+  .shimi-app .shimi-detail h1 {
+    margin: 4px 0;
+    font-size: 1.5rem;
+    line-height: 1.25;
+  }
+  .shimi-app .shimi-detail h2 {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+  .shimi-app .shimi-detail label {
+    margin-block: 10px;
+  }
+  .shimi-app .shimi-detail > div > button {
+    margin-block: 6px 14px;
+  }
+}
+/* Two even menu rows when all the categories are in the store, so no button is left alone in a row */
+@media (max-width: 480px) {
+  .shimi-app .shimi-header .main-nav:has(a:nth-child(6)) a {
+    flex-basis: 30%;
+  }
+}
+@media (max-width: 380px) {
+  .shimi-app .shimi-header .main-nav:has(a:nth-child(5)) a {
+    flex-basis: 30%;
+  }
+}

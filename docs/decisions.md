@@ -143,3 +143,8 @@
 
 ## 17.12.2026 - image speed system
 - Owner chose way A: the live conversion is run by the owner from an admin button, after he deploys the new version. Building and local tests only until then. Backup first. Deploy and conversion are separate approvals.
+
+## 24.12.2026 - design upgrade
+- Owner chose direction A for SHEM on phone and desktop. Direction B was rejected.
+- Owner approved all rows of the change table: SHEM 1-12 and SHIMI 13-17, then commit and push of branch design/upgrade-20261224. Merge to master, theme rebuild and deploy were not approved.
+- When the SHEM catalogue cannot be loaded, the store shows a message and a retry button, never the built-in demo items. The demo items stay in the code.

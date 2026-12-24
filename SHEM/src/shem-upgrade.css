@@ -1378,3 +1378,49 @@
 :root.shem-luxe .checkout h2:focus {
   outline: none;
 }
+
+/* ---------- Catalogue could not be loaded ---------- */
+:root.shem-luxe .catalogue-error {
+  padding: 34px 16px;
+  border: 1px solid var(--a-gold);
+  background: var(--a-ivory);
+  text-align: center;
+}
+:root.shem-luxe .page.catalogue .catalogue-error {
+  margin-top: 18px;
+}
+:root.shem-luxe .catalogue-error h2 {
+  margin: 0;
+  font: 400 25px/1.2 var(--a-serif);
+}
+:root.shem-luxe .catalogue-error p {
+  margin: 8px 0 18px;
+  color: var(--a-mute);
+}
+:root.shem-luxe .cart-drawer .catalogue-error {
+  margin: 24px var(--a-pad);
+}
+
+/* ---------- Help rows and delivery text ---------- */
+:root.shem-luxe .context-help summary,
+:root.shem-luxe .help-questions summary {
+  min-height: 48px;
+}
+:root.shem-luxe .context-help details,
+:root.shem-luxe .help-questions details {
+  padding: 0;
+}
+:root.shem-luxe .help-questions details[open] {
+  padding-bottom: 14px;
+}
+:root.shem-luxe .help-questions .text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+:root.shem-luxe .delivery-copy {
+  white-space: pre-line;
+}
+:root.shem-luxe .catalogue-retry {
+  margin-top: 18px;
+}

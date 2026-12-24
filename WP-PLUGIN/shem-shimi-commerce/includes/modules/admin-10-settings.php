@@ -192,9 +192,15 @@ final class Scc_Admin_Settings {
             $v['arrivalsTitle'] = Scc_Admin::str(Scc_Admin::truthy($d['arrivalsTitle'] ?? null) ? $d['arrivalsTitle'] : 'חדשים באתר שלנו', 100);
             $v['saleTitle'] = Scc_Admin::str(Scc_Admin::truthy($d['saleTitle'] ?? null) ? $d['saleTitle'] : 'פריטים בסוף עונה', 100);
             $v['announcement'] = $s('announcement', 300);
-            $imgs = [];
-            foreach (Scc_Admin::arr($d['heroImages'] ?? null) as $x) if (is_string($x) && preg_match('#^/(assets|media)/[\w./-]+\z#', $x) && !str_contains($x, '..')) $imgs[] = $x;
+            $imgs = []; $sets = [];
+            $heroSets = Scc_Admin::arr($d['heroImageSets'] ?? null);
+            foreach (Scc_Admin::arr($d['heroImages'] ?? null) as $i => $x) if (is_string($x) && preg_match('#^/(assets|media)/[\w./-]+\z#', $x) && !str_contains($x, '..')) { $imgs[] = $x; $sets[] = $heroSets[$i] ?? null; }
             $v['heroImages'] = array_slice($imgs, 0, 3);
+            // SHEM only (management.js): WebP width lists per slide, same order as heroImages; only kept when they belong to that image.
+            if (SCC_ROLE === 'shem' && class_exists('Scc_Admin_Catalog')) {
+                $clean = []; foreach ($v['heroImages'] as $i => $x) $clean[] = Scc_Admin_Catalog::clean_image_set($sets[$i] ?? null, $x);
+                if (array_filter($clean)) $v['heroImageSets'] = $clean;
+            }
             $blocks = [];
             foreach (array_slice(Scc_Admin::arr($d['blocks'] ?? null), 0, 30) as $i => $b) {
                 $b = is_array($b) ? $b : [];

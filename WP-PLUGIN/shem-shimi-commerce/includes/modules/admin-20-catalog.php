@@ -15,6 +15,23 @@ final class Scc_Admin_Catalog {
     public static function asset_ok(mixed $v): bool {
         return !$v || (is_string($v) && preg_match('#^/(assets|media)/[a-zA-Z0-9_./-]+\z#', $v) && !str_contains($v, '..'));
     }
+    /**
+     * SHEM only. Port of cleanImageSet() (SHEM/worker/customer-experience.js): the widths of the WebP variants that exist for the
+     * original /media/products/<uuid>.<ext>, e.g. [480, 800, 1086]. null when the list or the original URL is not valid.
+     */
+    public static function clean_image_set(mixed $set, mixed $originalUrl): ?array {
+        if (!is_string($originalUrl) || !preg_match('#^/media/products/[a-f0-9-]{36}\.(png|jpg|webp)\z#', $originalUrl) || !is_array($set) || !array_is_list($set)) return null;
+        $widths = [];
+        foreach ($set as $w) {
+            if (!(is_int($w) || (is_float($w) && is_finite($w) && floor($w) == $w))) return null; // Number.isInteger
+            $w = (int) $w;
+            if ($w < 100 || $w > 1086) return null;
+            if (!in_array($w, $widths, true)) $widths[] = $w;
+        }
+        if (!$widths || count($widths) > 4) return null;
+        sort($widths);
+        return $widths;
+    }
     /** SHEM only: productPresentation() from customer-experience.js (images, sizeGuide, colors) - validation + normalisation. */
     public static function presentation(array $d): array {
         $t = static fn($v, $n = 200) => Scc_Admin::str($v, $n);
@@ -36,7 +53,10 @@ final class Scc_Admin_Catalog {
         $names = array_map(fn($c) => $t($c['name'], 50), $colors);
         if (count(array_unique($names)) !== count($names)) Scc_Admin::fail('יש להסיר צבעים כפולים.');
         return [
-            'images' => array_map(fn($i) => ['url' => $i['url'], 'alt' => $t($i['alt'] ?? null, 160)], $images),
+            'images' => array_map(function ($i) use ($t) {
+                $set = self::clean_image_set($i['imageSet'] ?? null, $i['url']);
+                return ['url' => $i['url'], 'alt' => $t($i['alt'] ?? null, 160)] + ($set ? ['imageSet' => $set] : []);
+            }, $images),
             'sizeGuide' => ['columns' => $columns, 'rows' => array_map(fn($r) => ['size' => $t($r['size'], 20), 'values' => array_map(fn($v) => $t(is_scalar($v) ? (string) $v : '', 60), $r['values'])], $rows),
                 'instructions' => $t($guide['instructions'] ?? null, 1500), 'fit' => $t($guide['fit'] ?? null, 500), 'model' => $t($guide['model'] ?? null, 500)],
             'colors' => array_map(fn($c) => ['name' => $t($c['name'], 50), 'hex' => $c['hex'], 'imageUrl' => $c['imageUrl'] ?? ''], $colors),
@@ -219,7 +239,24 @@ final class Scc_Admin_Catalog {
         if (SCC_ROLE === 'shem') $record['productType'] = in_array($d['productType'] ?? null, Scc_Admin_Settings::item_type_keys(), true) ? $d['productType'] : '';
         $record += ['cat' => in_array($d['cat'] ?? null, ['clothing', 'shoes', 'accessories'], true) ? $d['cat'] : 'clothing', 'price' => Scc_Admin::nv(Scc_Admin::round($price * 100) / 100)];
         if ($previous > $price) $record['previousPrice'] = Scc_Admin::nv($previous);
-        $record += ['stock' => Scc_Admin::nv($stock), 'sizes' => $sizes, 'color' => $S('color', 50), 'image' => $image, 'imageUrl' => $imageUrl, 'active' => ($d['active'] ?? null) !== false];
+        $record += ['stock' => Scc_Admin::nv($stock), 'sizes' => $sizes, 'color' => $S('color', 50), 'image' => $image, 'imageUrl' => $imageUrl];
+        if (SCC_ROLE === 'shem') {
+            // api.js: the sent width list, or (when the form did not send one) the saved list if the primary image did not change.
+            $set = self::clean_image_set($d['imageSet'] ?? null, $imageUrl);
+            if (!$set && !array_key_exists('imageSet', $d) && $prev && ($prev['imageUrl'] ?? null) === $imageUrl) $set = self::clean_image_set($prev['imageSet'] ?? null, $imageUrl);
+            if ($set) $record['imageSet'] = $set;
+        }
+        $record['active'] = ($d['active'] ?? null) !== false;
+        // A stale admin form may omit the WebP width lists: keep the saved ones for images that did not change (api.js).
+        if (SCC_ROLE === 'shem' && $prev && isset($record['images']) && is_array($record['images'])) {
+            $saved = [];
+            foreach ((array) ($prev['images'] ?? []) as $pi) if (is_array($pi) && isset($pi['url']) && is_string($pi['url'])) $saved[$pi['url']] = $pi['imageSet'] ?? null; // new Map(): the last entry per url wins
+            foreach ($record['images'] as $k => $im) {
+                if (isset($im['imageSet'])) continue;
+                $keep = self::clean_image_set($saved[$im['url']] ?? null, $im['url']);
+                if ($keep) $record['images'][$k]['imageSet'] = $keep;
+            }
+        }
         return [$record, $prev];
     }
 
@@ -286,6 +323,75 @@ final class Scc_Admin_Catalog {
         if (file_put_contents($dir . '/' . $name, $bytes) === false) return Scc_Admin::json(['error' => 'אחסון התמונות אינו זמין.'], 503);
         return Scc_Admin::json(['imageUrl' => '/media/products/' . $name], 201);
     }
+    /**
+     * SHEM only. Port of POST /api/admin/media/variant (SHEM/worker/api.js): WebP variant of an already-uploaded original,
+     * stored as products/<uuid>-<w>.webp. New files only, never overwritten.
+     */
+    public static function upload_variant(Scc_Request $r): Scc_Response {
+        if (!Scc_Admin_Settings::media_available()) return Scc_Admin::json(['error' => 'אחסון התמונות אינו זמין.'], 503);
+        $src = is_string($r->query['src'] ?? null) ? $r->query['src'] : '';
+        $wRaw = $r->query['w'] ?? null;
+        $width = is_string($wRaw) && is_numeric(trim($wRaw)) ? (float) trim($wRaw) : NAN; // Number(...)
+        if (!preg_match('#^products/([a-f0-9-]{36})\.(png|jpg|webp)\z#', $src, $m)) Scc_Admin::fail('מקור התמונה אינו תקין.');
+        if (!is_finite($width) || floor($width) != $width || $width < 100 || $width > 1086) Scc_Admin::fail('רוחב הגרסה אינו תקין.');
+        $width = (int) $width;
+        if ($r->header('content-type') !== 'image/webp') Scc_Admin::fail('גרסה חייבת להיות WebP.');
+        $bytes = $r->raw;
+        if (strlen($bytes) < 100 || strlen($bytes) > 1.5 * 1024 * 1024) Scc_Admin::fail('גודל גרסת WebP אינו תקין.', 413);
+        if (substr($bytes, 0, 4) !== 'RIFF' || substr($bytes, 8, 4) !== 'WEBP') Scc_Admin::fail('תוכן הקובץ אינו WebP.');
+        $dir = self::media_dir();
+        if (!is_file($dir . '/' . $m[1] . '.' . $m[2])) Scc_Admin::fail('תמונת המקור לא נמצאה.', 404);
+        $name = $m[1] . '-' . $width . '.webp';
+        $path = $dir . '/' . $name;
+        if (!is_file($path)) {
+            $h = @fopen($path, 'xb'); // 'x': never overwrite, also when two uploads race
+            if ($h === false) { if (!is_file($path)) return Scc_Admin::json(['error' => 'אחסון התמונות אינו זמין.'], 503); }
+            else { $ok = fwrite($h, $bytes) === strlen($bytes); fclose($h); if (!$ok) { @unlink($path); return Scc_Admin::json(['error' => 'אחסון התמונות אינו זמין.'], 503); } }
+        }
+        return Scc_Admin::json(['url' => '/media/products/' . $name, 'width' => $width], 201);
+    }
+    /**
+     * SHEM only. Port of POST /api/admin/image-sets/<id> (SHEM/worker/api.js): saves ONLY the WebP width lists of one product.
+     * The revision (updated_at) is left unchanged on purpose: the catalogue order depends on it, and a bulk image conversion must not
+     * reshuffle the shop or invalidate an admin's open edit form.
+     */
+    public static function save_image_sets(string $id, Scc_Request $r): Scc_Response {
+        $st = self::store_products();
+        $old = $st->get($id);
+        if (!$old) Scc_Admin::fail('הרשומה לא נמצאה.', 404);
+        if (!empty($old['archived'])) Scc_Admin::fail('יש לשחזר מוצר מהארכיון לפני עריכה.', 409);
+        $d = Scc_Admin::body($r, 'he');
+        $expected = (string) ($old['revision'] ?? '');
+        $product = $old; unset($product['revision']);
+        $added = [];
+        $apply = static function (array &$target, mixed $widths, mixed $url, string $label) use (&$added): void {
+            $clean = $widths === null ? null : self::clean_image_set($widths, $url);
+            if ($widths !== null && !$clean) Scc_Admin::fail('רשימת רוחבים לא תקינה (' . $label . ').');
+            if ($clean) $target['imageSet'] = $clean; else unset($target['imageSet']);
+            $added[] = $label;
+        };
+        if (array_key_exists('primary', $d)) $apply($product, $d['primary'], $product['imageUrl'] ?? null, 'imageSet');
+        $imgs = $d['images'] ?? null;
+        if (Scc_Admin::truthy($imgs)) {
+            if (!is_array($imgs)) Scc_Admin::fail('תמונה לא קיימת במוצר.');
+            foreach ($imgs as $i => $widths) {
+                $k = is_int($i) ? $i : (preg_match('/^(0|[1-9]\d*)\z/', (string) $i) ? (int) $i : -1);
+                if ($k < 0 || !isset($product['images'][$k]) || !is_array($product['images'][$k])) Scc_Admin::fail('תמונה לא קיימת במוצר.');
+                $apply($product['images'][$k], $widths, $product['images'][$k]['url'] ?? null, 'images[' . $k . '].imageSet');
+            }
+        }
+        $product = Scc_Admin_Manage::fix_sizes($product);
+        if (wp_json_encode($product) !== wp_json_encode(Scc_Admin_Manage::fix_sizes(Scc_Admin_Manage::plain($old)))) {
+            Scc_Admin::tx(function () use ($st, $id, $product, $expected) {
+                if (!$st->cas($id, $product, $expected, $expected)) Scc_Admin::fail('הרשומה השתנתה. רעננו לפני שמירה.', 409);
+            });
+        }
+        return Scc_Admin::json([
+            'id' => $id, 'updated' => $added, 'imageSet' => $product['imageSet'] ?? null,
+            'images' => array_map(fn($im) => is_array($im) ? ($im['imageSet'] ?? null) : null, array_values((array) ($product['images'] ?? []))),
+        ]);
+    }
+    private static function store_products(): Scc_Admin_Store { return Scc_Admin::store('products'); }
     public static function serve_media(): void {
         $p = '/' . trim(rawurldecode(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/'), '/');
         if (strpos($p, '/media/') !== 0) return;
@@ -303,6 +409,10 @@ final class Scc_Admin_Catalog {
 
 add_action('init', ['Scc_Admin_Catalog', 'serve_media'], 1);
 Scc_Admin::route('POST', '#^/api/admin/media$#', fn(Scc_Request $r) => Scc_Admin_Catalog::upload($r), ['media' => true]);
+if (SCC_ROLE === 'shem') {
+    Scc_Admin::route('POST', '#^/api/admin/media/variant$#', fn(Scc_Request $r) => Scc_Admin_Catalog::upload_variant($r), ['media' => true]);
+    Scc_Admin::route('POST', '#^/api/admin/image-sets/([\w-]{1,64})$#', fn(Scc_Request $r) => Scc_Admin_Catalog::save_image_sets($r->params[1], $r));
+}
 // operations.js routes (run before the generic CRUD, like the worker)
 Scc_Admin::route('*', '#^/api/admin/(collections|customers|requests|member-profiles)(?:/([^/]+))?$#', fn(Scc_Request $r) => Scc_Admin_Catalog::ops($r->params[1], $r->params[2] ?? null, $r));
 // api.js generic CRUD

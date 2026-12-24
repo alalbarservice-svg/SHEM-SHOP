@@ -5,6 +5,7 @@ import {
   visibleDesigners,
   normalizeItemTypes,
   productType,
+  hasStock,
 } from "./designers";
 import { shemMonogram } from "./brand-logo-assets";
 import {
@@ -13,7 +14,7 @@ import {
   DesignerRails,
   DesignerPage,
 } from "./components/DesignerCollections";
-import { HomeCheckout } from "./components/HomeCheckout";
+import { HomeCheckout, deliveryChoices } from "./components/HomeCheckout";
 import { CustomerArea } from "./components/CustomerArea";
 import { HelpCenter } from "./components/HelpCenter";
 import {
@@ -22,7 +23,8 @@ import {
   StockWatch,
 } from "./components/ProductExperience";
 import { MeasurementChoice } from "./components/InventoryFilters";
-import { MoreFilters } from "./components/MoreFilters";
+import { FilterBar } from "./components/FilterBar";
+import { Sheet } from "./components/Sheet";
 import {
   matchesSearch,
   complementaryProducts,
@@ -50,7 +52,6 @@ import {
   List,
   Minus,
   Plus,
-  SlidersHorizontal,
   Truck,
   ArrowCounterClockwise,
   Check,
@@ -67,6 +68,7 @@ import "@fontsource/heebo/latin-500.css";
 import "@fontsource/frank-ruhl-libre/hebrew-400.css";
 import "@fontsource/frank-ruhl-libre/latin-400.css";
 import "./styles.css";
+import "./shem-upgrade.css";
 import { brands as defaultBrands, products as demoProducts } from "./catalogue";
 import { Admin } from "./components/Admin";
 import { money, addLine, subtotal, safeCart } from "./commerce";
@@ -85,6 +87,10 @@ const stored = (k, d) => {
     return d;
   }
 };
+// Missing stock data means "unknown" (the built-in demo catalogue), not "sold out".
+const hasShownStock = (p) =>
+  (!p.variants?.length && !p.sizeStock && typeof p.stock !== "number") ||
+  hasStock(p);
 export function App() {
   const [checkoutLocked, setCheckoutLocked] = useState(false);
   const originalCart = useRef(stored("shem-cart", [])),
@@ -148,6 +154,7 @@ export function App() {
   const [query, setQuery] = useState(""),
     [brand, setBrand] = useState(""),
     [cat, setCat] = useState(""),
+    [type, setType] = useState(""),
     [sort, setSort] = useState("featured"),
     [max, setMax] = useState(null),
     [size, setSize] = useState(""),
@@ -158,6 +165,11 @@ export function App() {
     [onlyStock, setOnlyStock] = useState(false),
     [error, setError] = useState(""),
     [shipping, setShipping] = useState("standard"),
+    [pickSize, setPickSize] = useState(false),
+    [justAdded, setJustAdded] = useState(false),
+    [summaryOpen, setSummaryOpen] = useState(false),
+    [quoteProblem, setQuoteProblem] = useState(""),
+    [wide, setWide] = useState(() => matchMedia("(min-width: 900px)").matches),
     [review, setReview] = useState(false),
     [subscribed, setSubscribed] = useState(false),
     [customer, setCustomer] = useState(() => {
@@ -181,12 +193,26 @@ export function App() {
       setVariantId("");
       setColorChoice("");
       setError("");
+      setPickSize(false);
       setReview(false);
       window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", onRoute);
     return () => window.removeEventListener("hashchange", onRoute);
   }, []);
+  useEffect(() => {
+    const media = matchMedia("(min-width: 900px)");
+    const change = () => setWide(media.matches);
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
+  }, []);
+  useEffect(() => {
+    if (panel !== "cart") setJustAdded(false);
+  }, [panel]);
+  // A price or stock problem must never stay hidden inside the closed order summary.
+  useEffect(() => {
+    if (quoteProblem) setSummaryOpen(true);
+  }, [quoteProblem]);
   // Instagram funnel: remember utm_* from the landing URL for this tab; recorded only with measurement consent.
   useEffect(() => {
     if (captureAttribution()) recordCampaignLanding();
@@ -206,7 +232,10 @@ export function App() {
   );
   useEffect(() => {
     if (!panel) return;
-    triggerRef.current = document.activeElement;
+    triggerRef.current =
+      document.activeElement === document.body
+        ? document.querySelector(".pdp-mobile-buy .button")
+        : document.activeElement;
     document.body.style.overflow = "hidden";
     closeRef.current?.focus();
     const listener = (e) => {
@@ -239,8 +268,9 @@ export function App() {
     location.hash = r;
     setPanel(null);
   };
-  const shop = (c = "", b = "") => {
+  const shop = (c = "", b = "", ty = "") => {
     setCat(c);
+    setType(ty);
     setBrand(b);
     setQuery("");
     setMax(null);
@@ -286,9 +316,6 @@ export function App() {
   };
   const delivery = currentQuote?.shipping ?? catalogueDelivery;
   const collection = collections.find((c) => route === `/collection/${c.id}`);
-  // brand filter as round pills on every page of the /shop | /wishlist | collection branch (ORDER_SHEM_DEV_011)
-  const brandPills =
-    route === "/shop" || route === "/wishlist" || !!collection;
   useEffect(() => {
     document.title = route.startsWith("/admin")
       ? "SHEM | ניהול החנות"
@@ -318,7 +345,7 @@ export function App() {
         )
         .filter((c) => c.qty > 0),
     );
-  const add = (p) => {
+  const add = (p, size, variantId = "") => {
     if (p.stock === 0) {
       setError(t("הפריט אזל מהמלאי.", "This piece is out of stock."));
       return;
@@ -357,6 +384,8 @@ export function App() {
     setCart((cs) => addLine(cs, p, size, variantId));
     experienceEvent("cart_add", { route: "product", productId: p.id });
     setError("");
+    setPickSize(false);
+    setJustAdded(true);
     setPanel("cart");
   };
   const brandRoute = /^\/brand\/([^/]+)(?:\/([^/]+))?$/.exec(route);
@@ -440,6 +469,15 @@ export function App() {
   }, [route, current?.id, currentDesigner?.slug, he]);
   const selectedColor =
     colorChoice || current?.variants?.[0]?.color || current?.color || "";
+  const pieceColors = current
+    ? [
+        ...new Set(
+          current.variants?.length
+            ? current.variants.map((v) => v.color)
+            : [current.color],
+        ),
+      ].filter(Boolean)
+    : [];
   const availableSelected = current
     ? current.variants?.length
       ? current.variants.find((v) => v.id === variantId)?.stock
@@ -466,6 +504,7 @@ export function App() {
             designerFor(p.brand)?.slug === designerFor(brand).slug) ||
           p.brand === brand) &&
         (!cat || p.cat === cat) &&
+        (!type || productType(p, itemTypes) === type) &&
         (max === null || p.price <= max) &&
         matchesSearch(p, query) &&
         matchesAvailability(p, filterSize, filterColor, onlyStock) &&
@@ -490,6 +529,111 @@ export function App() {
     );
     return () => clearTimeout(timer);
   }, [query, route, filtered.length]);
+  const pieces = (n) =>
+    n === 1 ? t("פריט אחד", "1 item") : `${n} ${t("פריטים", "items")}`;
+  const clearFilters = () => {
+    setBrand("");
+    setCat("");
+    setType("");
+    setQuery("");
+    setMax(null);
+    setFilterSize("");
+    setFilterColor("");
+    setOnlyStock(false);
+  };
+  // Only categories that have a shown piece get a button, on the home page and in the filter.
+  const shownTypes = itemTypes.filter(([key]) =>
+    listedProducts.some((p) => productType(p, itemTypes) === key),
+  );
+  const brandOptions = [
+    {
+      key: "",
+      label: t("כל המותגים", "All brands"),
+      pressed: !brand,
+      onPick: () => setBrand(""),
+    },
+    ...shownDesigners.map((d) => ({
+      key: d.slug,
+      label: d.name,
+      pressed: designerFor(brand)?.slug === d.slug,
+      onPick: () => setBrand(d.name),
+    })),
+  ];
+  const categoryOptions = [
+    {
+      key: "",
+      label: t("הכול", "All"),
+      pressed: !cat && !type,
+      onPick: () => {
+        setCat("");
+        setType("");
+      },
+    },
+    ...[
+      ["clothing", "כל הבגדים", "All clothing"],
+      ["shoes", "נעליים", "Shoes"],
+      ["accessories", "אקססוריז", "Accessories"],
+    ]
+      .filter(
+        ([key]) =>
+          (key === "clothing" || !shownTypes.some(([k]) => k === key)) &&
+          (cat === key || listedProducts.some((p) => p.cat === key)),
+      )
+      .map(([key, h, e]) => ({
+        key: `cat-${key}`,
+        label: t(h, e),
+        pressed: cat === key,
+        onPick: () => {
+          setCat(cat === key ? "" : key);
+          setType("");
+        },
+      })),
+    ...shownTypes.map(([key, h, e]) => {
+      const on = type === key || (key !== "clothing" && cat === key);
+      return {
+        key,
+        label: t(h, e),
+        pressed: on,
+        onPick: () => {
+          setCat("");
+          setType(on ? "" : key);
+        },
+      };
+    }),
+  ];
+  const featured = [
+    ...listedProducts.filter((p) => hasShownStock(p) && !p.previousPrice),
+    ...listedProducts.filter((p) => hasShownStock(p) && p.previousPrice),
+  ].slice(0, 4);
+  const payable = total + delivery - discount;
+  const deliveryLine = t(
+    deliveryChoices(storeContent.operations || {}).find(
+      ([key]) => key === shipping,
+    )?.[1],
+    shipping === "express" ? "Express home delivery" : "Home delivery",
+  );
+  const soldOutChoice = (p) =>
+    p.stock === 0 || (!!size && availableSelected === 0);
+  const buyLabel = (p) =>
+    soldOutChoice(p)
+      ? t("אזל מהמלאי", "Out of stock")
+      : size
+        ? `${t("הוספה לסל", "Add to bag")} · ${money(p.price)}`
+        : t("בחרו מידה", "Choose a size");
+  const sizeChoices = (p) =>
+    (p.sizes || []).map((s) => {
+      const variant = p.variants?.find(
+        (v) => v.size === s && v.color === selectedColor,
+      );
+      return {
+        s,
+        variant,
+        missing: p.variants?.length > 0 && !variant,
+        available: p.variants?.length
+          ? (variant?.stock ?? 0)
+          : (p.sizeStock?.[s] ?? p.stock),
+      };
+    });
   const icon = (label, fn, child) => (
     <button className="icon-button" aria-label={label} onClick={fn}>
       {child}
@@ -507,29 +651,36 @@ export function App() {
   );
   const card = (p) => cardFor(p, false);
   const compactCard = (p) => cardFor(p, true);
-  const cartContent = () =>
+  const cartContent = (inDrawer = false) =>
     cart.length ? (
       <>
         <div className="cart-items">
           {cart.map((c, i) => {
             const p = products.find((p) => p.id === c.id);
+            const remove = (
+              <button
+                className="text-button remove"
+                disabled={checkoutLocked}
+                aria-label={
+                  p
+                    ? t(`הסרה: ${p.he}`, `Remove: ${p.en}`)
+                    : t("הסרה", "Remove")
+                }
+                onClick={() => setCart((cs) => cs.filter((_, j) => j !== i))}
+              >
+                {t("הסרה", "Remove")}
+              </button>
+            );
             if (!p)
               return (
-                <article className="cart-item" key={c.id + c.size}>
+                <article className="cart-item is-missing" key={c.id + c.size}>
                   <p>
                     {t(
                       "הפריט אינו זמין בקטלוג. יש להסיר אותו כדי להמשיך.",
                       "This item is unavailable. Remove it to continue.",
                     )}
                   </p>
-                  <button
-                    disabled={checkoutLocked}
-                    onClick={() =>
-                      setCart((cs) => cs.filter((_, j) => j !== i))
-                    }
-                  >
-                    {t("הסרה", "Remove")}
-                  </button>
+                  {remove}
                 </article>
               );
             return (
@@ -542,23 +693,22 @@ export function App() {
                     p?.imageUrl || `/assets/${p?.image || p?.id || "knit"}.png`
                   }
                   {...imgVariants(p, p?.imageUrl, SIZES.cart)}
-                  alt={t(p.he, p.en)}
+                  alt=""
                 />
-                <div>
+                <div className="cart-item-info">
                   <a href={`#/product/${p.id}`} onClick={() => setPanel(null)}>
                     {t(p.he, p.en)}
                   </a>
                   <small>
-                    {t("מידה", "Size")}: {c.size} · {lineColour(p, c, he)}
-                  </small>
-                  <b>{money(p.price)}</b>
-                  <div className="quantity">
-                    {icon(
-                      t("הפחתת כמות", "Decrease quantity"),
-                      () => qty(i, -1),
-                      <Minus />,
+                    {p.brand && (
+                      <>
+                        <bdi>{p.brand}</bdi> ·{" "}
+                      </>
                     )}
-                    <span>{c.qty}</span>
+                    {t("מידה", "Size")} <bdi>{c.size}</bdi> ·{" "}
+                    {lineColour(p, c, he)}
+                  </small>
+                  <div className="quantity">
                     <button
                       aria-label={t("הגדלת כמות", "Increase quantity")}
                       disabled={
@@ -576,51 +726,47 @@ export function App() {
                     >
                       <Plus />
                     </button>
+                    <span>{c.qty}</span>
                     <button
-                      className="remove"
-                      onClick={() =>
-                        setCart((cs) => cs.filter((_, j) => i !== j))
-                      }
+                      aria-label={t("הפחתת כמות", "Decrease quantity")}
+                      onClick={() => qty(i, -1)}
                     >
-                      {t("הסרה", "Remove")}
+                      <Minus />
                     </button>
                   </div>
+                </div>
+                <div className="cart-item-side">
+                  <b>{money(p.price * c.qty)}</b>
+                  {remove}
                 </div>
               </article>
             );
           })}
         </div>
         <div className="cart-summary">
-          <div>
+          <div className="cart-subtotal">
             <span>{t("סכום ביניים", "Subtotal")}</span>
             <b>{money(total)}</b>
           </div>
-          <p>
-            {t(
-              "עלות המשלוח מחושבת בשלב הבא",
-              "Shipping calculated at the next step",
-            )}
-          </p>
-          <CouponQuote
-            cart={cart}
-            shipping={shipping}
-            code={couponCode}
-            setCode={setCouponCode}
-            onQuote={setQuote}
-            connected={catalogueConnected}
-            he={he}
-          />
           {discount > 0 && (
-            <p>
-              {t("הנחת קופון", "Promotion discount")}: {money(discount)}
-            </p>
+            <div className="cart-line">
+              <span>{t("הנחת קופון", "Promotion discount")}</span>
+              <span>{money(discount)}</span>
+            </div>
           )}
+          <div className="cart-line">
+            <span>{deliveryLine}</span>
+            <span>{money(delivery)}</span>
+          </div>
           <button className="button dark full" onClick={() => go("/checkout")}>
-            {t("להמשך הקנייה", "Continue to checkout")}
-            <ArrowLeft />
+            {t("לקופה", "Checkout")}
+            {he ? <ArrowLeft /> : <ArrowRight />}
           </button>
-          <button className="text-button" onClick={() => shop()}>
-            {t("המשך לקנות", "Continue shopping")}
+          <button
+            className="text-button"
+            onClick={() => (inDrawer ? setPanel(null) : shop())}
+          >
+            {t("המשך בקניות", "Continue shopping")}
           </button>
         </div>
       </>
@@ -770,10 +916,53 @@ export function App() {
                 </p>
                 <button className="button luxe" onClick={() => shop()}>
                   {t("לקולקציה", "Shop the collection")}
-                  <ArrowRight size={19} />
+                  {he ? <ArrowLeft size={19} /> : <ArrowRight size={19} />}
                 </button>
               </div>
             </section>
+            {shownTypes.length > 0 && (
+              <nav
+                className="home-categories"
+                aria-label={t("קטגוריות", "Categories")}
+              >
+                {shownTypes.map(([key, h, e]) => (
+                  <button key={key} onClick={() => shop("", "", key)}>
+                    {t(h, e)}
+                  </button>
+                ))}
+              </nav>
+            )}
+            {(catalogueLoading || featured.length > 0) && (
+              <section className="home-featured">
+                <div className="home-featured-heading">
+                  <h2>{t("מהקולקציה", "From the collection")}</h2>
+                  <button className="text-button" onClick={() => shop()}>
+                    {t("לכל הפריטים", "Explore pieces")}
+                  </button>
+                </div>
+                {catalogueLoading ? (
+                  <div
+                    className="product-grid catalogue-skeleton"
+                    role="group"
+                    aria-busy="true"
+                    aria-label={t(
+                      "טוענים את הקולקציה",
+                      "Loading the collection",
+                    )}
+                  >
+                    {[0, 1, 2, 3].map((i) => (
+                      <div className="skeleton-card" aria-hidden="true" key={i}>
+                        <div className="skeleton-picture" />
+                        <i />
+                        <i />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="product-grid">{featured.map(card)}</div>
+                )}
+              </section>
+            )}
             <DesignerRails
               products={products}
               card={card}
@@ -782,38 +971,41 @@ export function App() {
               gate={designerGate}
             />
             {!catalogueLoading && (
-            <section className="selection clearance">
-              <div className="section-heading">
-                <div>
-                  <p className="eyebrow">THE LAST EDIT</p>
-                  <h2>
-                    {t(
-                      storeContent.saleTitle || "פריטים בסוף עונה",
-                      "End of season",
-                    )}
-                  </h2>
+              <section className="selection clearance">
+                <div className="section-heading">
+                  <div>
+                    <p className="eyebrow">THE LAST EDIT</p>
+                    <h2>
+                      {t(
+                        storeContent.saleTitle || "פריטים בסוף עונה",
+                        "End of season",
+                      )}
+                    </h2>
+                  </div>
+                  <a className="view-all" href="#/shop">
+                    {t("לכל הפריטים", "Explore pieces")}{" "}
+                    <ArrowRight size={18} />
+                  </a>
                 </div>
-                <a className="view-all" href="#/shop">
-                  {t("לכל הפריטים", "Explore pieces")} <ArrowRight size={18} />
-                </a>
-              </div>
-              <ProductRail
-                he={he}
-                compact
-                label={t(
-                  storeContent.saleTitle || "פריטים בסוף עונה",
-                  "End of season",
-                )}
-              >
-                {listedProducts.filter((p) => p.previousPrice).map(compactCard)}
-              </ProductRail>
-              <p className="demo-note">
-                {t(
-                  "פריטים ומחירי מבצע לדוגמה בלבד.",
-                  "Illustrative products and sale prices only.",
-                )}
-              </p>
-            </section>
+                <ProductRail
+                  he={he}
+                  compact
+                  label={t(
+                    storeContent.saleTitle || "פריטים בסוף עונה",
+                    "End of season",
+                  )}
+                >
+                  {listedProducts
+                    .filter((p) => p.previousPrice)
+                    .map(compactCard)}
+                </ProductRail>
+                <p className="demo-note">
+                  {t(
+                    "פריטים ומחירי מבצע לדוגמה בלבד.",
+                    "Illustrative products and sale prices only.",
+                  )}
+                </p>
+              </section>
             )}
             {shownDesigners.length > 0 && (
               <section className="designer-strip">
@@ -973,7 +1165,9 @@ export function App() {
             <PdpNav
               id={current.id}
               products={products}
-              fallbackIds={listedProducts.filter((p) => p.cat === current.cat).map((p) => p.id)}
+              fallbackIds={listedProducts
+                .filter((p) => p.cat === current.cat)
+                .map((p) => p.id)}
               fallbackHref="#/shop"
               fallbackLabel=""
               label={{
@@ -983,93 +1177,97 @@ export function App() {
                 next: t("הפריט הבא", "Next piece"),
               }}
             />
-            <div className="breadcrumb">
-              <a href="#/">SHEM</a> /{" "}
-              <a href="#/shop">{t("קולקציה", "Collection")}</a> /{" "}
-              {t(current.he, current.en)}
-            </div>
             <div className="pdp-mobile-buy">
-              <b>{money(current.price)}</b>
               <button
-                className="button dark"
-                disabled={
-                  current.stock === 0 || (!!size && availableSelected === 0)
-                }
+                className="button dark full"
+                disabled={soldOutChoice(current)}
                 onClick={() => {
-                  if (!size) {
-                    document.querySelector(".size-heading")?.scrollIntoView({
-                      behavior: matchMedia("(prefers-reduced-motion: reduce)")
-                        .matches
-                        ? "auto"
-                        : "smooth",
-                      block: "center",
-                    });
-                    setError(
-                      t(
-                        "בחרו מידה כדי להוסיף לסל",
-                        "Choose a size to add to bag",
-                      ),
-                    );
-                  } else add(current);
+                  setError("");
+                  if (size) add(current, size, variantId);
+                  else setPickSize(true);
                 }}
               >
-                {current.stock === 0 || (!!size && availableSelected === 0)
-                  ? t("אזל מהמלאי", "Out of stock")
-                  : size
-                    ? t("הוספה לסל", "Add to bag")
-                    : t("בחירת מידה", "Choose size")}
+                {buyLabel(current)}
               </button>
             </div>
-            <div className="pdp-layout">
-              <ProductGallery product={current} he={he} color={selectedColor} />
-              <div className="pdp-info">
-                <DesignerLogo
-                  designer={
-                    shownSlugs.has(designerFor(current.brand)?.slug)
-                      ? designerFor(current.brand)
-                      : undefined
-                  }
-                  className="pdp-designer-logo"
-                />
-                <h1>{t(current.he, current.en)}</h1>
-                <p className="pdp-price">
-                  {current.previousPrice && (
-                    <del className="previous-price">
-                      {money(current.previousPrice)}
-                    </del>
-                  )}{" "}
-                  {money(current.price)}
+            <Sheet
+              open={pickSize}
+              onClose={() => {
+                setPickSize(false);
+                setError("");
+              }}
+              he={he}
+              title={t("בחירת מידה", "Choose a size")}
+            >
+              <div className="sheet-options is-sizes">
+                {sizeChoices(current).map(({ s, variant, available }) => (
+                  <button
+                    key={s}
+                    type="button"
+                    className="pill"
+                    disabled={available === 0}
+                    aria-label={`${s}${available === 0 ? t(" - לא זמין כעת", " - currently unavailable") : ""}`}
+                    onClick={() => {
+                      setSize(s);
+                      setVariantId(variant?.id || "");
+                      add(current, s, variant?.id || "");
+                    }}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+              {error && (
+                <p className="error" role="alert">
+                  {error}
                 </p>
-                {(current.demo || !catalogueConnected) && (
-                  <p className="demo-note">
-                    {t(
-                      "פריט הדגמה - צילום ונתוני מוצר להמחשה בלבד.",
-                      "Demo product - illustrative photography and product details.",
+              )}
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  setPickSize(false);
+                  setPanel("sizes");
+                }}
+              >
+                {t("מדריך מידות", "Size guide")}
+              </button>
+            </Sheet>
+            <div className="pdp-layout">
+              <ProductGallery product={current} he={he} color={selectedColor}>
+                <button
+                  className="wish-pdp"
+                  aria-label={t("שמירה במועדפים", "Save to wishlist")}
+                  aria-pressed={wish.includes(current.id)}
+                  onClick={() => toggle(current.id)}
+                >
+                  <Heart
+                    size={24}
+                    weight={wish.includes(current.id) ? "fill" : "regular"}
+                  />
+                </button>
+              </ProductGallery>
+              <div className="pdp-info">
+                {shownSlugs.has(designerFor(current.brand)?.slug) && (
+                  <p className="pdp-brand" dir="ltr">
+                    {designerFor(current.brand).name}
+                  </p>
+                )}
+                <div className="pdp-title">
+                  <h1>{t(current.he, current.en)}</h1>
+                  <p className="pdp-price">
+                    {money(current.price)}
+                    {current.previousPrice && (
+                      <del className="previous-price">
+                        {money(current.previousPrice)}
+                      </del>
                     )}
                   </p>
-                )}
-                {current.description && <p>{current.description}</p>}
-                {current.material && (
-                  <p>
-                    {t("הרכב בד", "Fabric")}: {current.material}
-                  </p>
-                )}
-                {current.care && (
-                  <p>
-                    {t("הוראות טיפול", "Care")}: {current.care}
-                  </p>
-                )}
-                <fieldset className="product-colors">
-                  <legend>{t("בחירת צבע", "Select colour")}</legend>
-                  {[
-                    ...new Set(
-                      current.variants?.length
-                        ? current.variants.map((v) => v.color)
-                        : [current.color],
-                    ),
-                  ]
-                    .filter(Boolean)
-                    .map((color) => (
+                </div>
+                {pieceColors.length > 1 ? (
+                  <fieldset className="product-colors">
+                    <legend>{t("בחירת צבע", "Select colour")}</legend>
+                    {pieceColors.map((color) => (
                       <button
                         type="button"
                         key={color}
@@ -1096,9 +1294,35 @@ export function App() {
                         {colourName(color, he)}
                       </button>
                     ))}
-                </fieldset>
+                  </fieldset>
+                ) : (
+                  pieceColors.map((color) => (
+                    <p className="pdp-colour" key={color}>
+                      <span
+                        style={{
+                          backgroundColor:
+                            current.colors?.find((c) => c.name === color)
+                              ?.hex ||
+                            (color === "black" || color === "שחור"
+                              ? "#111111"
+                              : color === "ivory" || color === "שנהב"
+                                ? "#ede8df"
+                                : "transparent"),
+                        }}
+                      />
+                      {t("צבע", "Colour")}: {colourName(color, he)}
+                    </p>
+                  ))
+                )}
                 <div className="size-heading">
-                  <span>{t("בחירת מידה", "Select size")}</span>
+                  <span>
+                    {t("מידה", "Size")}
+                    {size && (
+                      <>
+                        : <bdi>{size}</bdi>
+                      </>
+                    )}
+                  </span>
                   <button
                     className="text-button"
                     onClick={() => setPanel("sizes")}
@@ -1107,25 +1331,19 @@ export function App() {
                   </button>
                 </div>
                 <div
-                  className="sizes"
+                  className={`sizes${error && !size ? " has-error" : ""}`}
+                  role="group"
                   aria-label={t("מידות המוצר", "Product sizes")}
                 >
-                  {current.sizes.map((s) => {
-                    const variant = current.variants?.find(
-                        (v) => v.size === s && v.color === selectedColor,
-                      ),
-                      available = current.variants?.length
-                        ? (variant?.stock ?? 0)
-                        : (current.sizeStock?.[s] ?? current.stock);
-                    return (
+                  {sizeChoices(current).map(
+                    ({ s, variant, missing, available }) => (
                       <button
                         key={s}
                         type="button"
-                        disabled={current.variants?.length > 0 && !variant}
+                        disabled={missing}
                         aria-pressed={s === size}
                         className={
                           (s === size ? "active " : "") +
-                          (String(s).length === 1 ? "size-single " : "") +
                           (available === 0 ? "unavailable-size" : "")
                         }
                         aria-label={`${s}${available === 0 ? t(" - לא זמין כעת", " - currently unavailable") : ""}`}
@@ -1137,10 +1355,10 @@ export function App() {
                       >
                         {s}
                       </button>
-                    );
-                  })}
+                    ),
+                  )}
                 </div>
-                {error && (
+                {error && !pickSize && (
                   <p className="error" role="alert">
                     {error}
                   </p>
@@ -1148,25 +1366,10 @@ export function App() {
                 <div className="add-row">
                   <button
                     className="button dark full"
-                    disabled={
-                      current.stock === 0 || (!!size && availableSelected === 0)
-                    }
-                    onClick={() => add(current)}
+                    disabled={soldOutChoice(current)}
+                    onClick={() => add(current, size, variantId)}
                   >
-                    {current.stock === 0 || (!!size && availableSelected === 0)
-                      ? t("אזל מהמלאי", "Out of stock")
-                      : t("הוספה לסל", "Add to bag")}
-                  </button>
-                  <button
-                    className="wish-pdp"
-                    aria-label={t("שמירה במועדפים", "Save to wishlist")}
-                    aria-pressed={wish.includes(current.id)}
-                    onClick={() => toggle(current.id)}
-                  >
-                    <Heart
-                      size={25}
-                      weight={wish.includes(current.id) ? "fill" : "regular"}
-                    />
+                    {buyLabel(current)}
                   </button>
                 </div>
                 <p className="muted">
@@ -1181,8 +1384,29 @@ export function App() {
                     he={he}
                   />
                 )}
+                {(current.demo || !catalogueConnected) && (
+                  <p className="demo-note">
+                    {t(
+                      "פריט הדגמה - צילום ונתוני מוצר להמחשה בלבד.",
+                      "Demo product - illustrative photography and product details.",
+                    )}
+                  </p>
+                )}
+                {current.description && (
+                  <p className="pdp-text">{current.description}</p>
+                )}
+                {current.material && (
+                  <p className="pdp-text">
+                    {t("הרכב בד", "Fabric")}: {current.material}
+                  </p>
+                )}
+                {current.care && (
+                  <p className="pdp-text">
+                    {t("הוראות טיפול", "Care")}: {current.care}
+                  </p>
+                )}
                 <details open>
-                  <summary>{t("משלוחים", "Delivery")}</summary>
+                  <summary>{t("משלוח", "Delivery")}</summary>
                   <p>{shippingCopy}</p>
                 </details>
                 <details>
@@ -1196,7 +1420,12 @@ export function App() {
                     )}
                   </p>
                 </details>
-                <HelpCenter placement="product" />
+                <details>
+                  <summary>
+                    {t("שאלות ותשובות", "Questions and answers")}
+                  </summary>
+                  <HelpCenter placement="product" />
+                </details>
               </div>
             </div>
             <section className="related">
@@ -1220,14 +1449,12 @@ export function App() {
               gate={designerGate}
               itemTypes={itemTypes}
               initialType={brandRouteType}
+              onAllBrands={() => shop()}
             />
           )
         ) : (route === "/shop" || route === "/wishlist" || !!collection) &&
           catalogueLoading ? (
           <section className="page catalogue catalogue-loading">
-            <p className="eyebrow">
-              SHEM / {route === "/wishlist" ? "WISHLIST" : "COLLECTION"}
-            </p>
             <h1>
               {route === "/wishlist"
                 ? t("המועדפים שלך", "Your wishlist")
@@ -1240,11 +1467,6 @@ export function App() {
                 ))}
               </div>
               <div className="ph-controls">
-                <span className="ph-round" />
-                <span className="ph-round" />
-                <span className="ph-round" />
-              </div>
-              <div className="ph-filters">
                 <span className="ph-round" />
                 <span className="ph-round" />
                 <span className="ph-round" />
@@ -1267,101 +1489,19 @@ export function App() {
           </section>
         ) : route === "/shop" || route === "/wishlist" || !!collection ? (
           <section className="page catalogue">
-            <p className="eyebrow">
-              SHEM / {route === "/wishlist" ? "WISHLIST" : "COLLECTION"}
-            </p>
-            <h1>
-              {route === "/wishlist"
-                ? t("המועדפים שלך", "Your wishlist")
-                : collection?.title || t("הקולקציה", "The collection")}
-            </h1>
-            <div className="filter-bar">
-              {shownDesigners.length > 0 && (
-                <fieldset
-                  className={`catalogue-brand-filter${brandPills ? " brand-pill-filter" : ""}`}
-                >
-                  <legend>{t("מותגי SHEM", "SHEM designers")}</legend>
-                  {brandPills ? (
-                    <div className="brand-pills">
-                      <button
-                        type="button"
-                        className="brand-pill"
-                        data-label={t("הכול", "All")}
-                        aria-pressed={!brand}
-                        onClick={() => setBrand("")}
-                      >
-                        {t("הכול", "All")}
-                      </button>
-                      {shownDesigners.map((d) => (
-                        <button
-                          type="button"
-                          key={d.slug}
-                          className="brand-pill"
-                          data-label={d.name}
-                          aria-pressed={designerFor(brand)?.slug === d.slug}
-                          onClick={() => setBrand(d.name)}
-                        >
-                          {d.name}
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <>
-                      <button
-                        className="text-button"
-                        aria-pressed={!brand}
-                        onClick={() => setBrand("")}
-                      >
-                        {t("הכול", "All")}
-                      </button>
-                      <DesignerChoices
-                        designers={shownDesigners}
-                        selected={designerFor(brand)?.slug}
-                        onChoose={(d) => setBrand(d.name)}
-                      />
-                    </>
-                  )}
-                </fieldset>
-              )}
-              <label>
-                {t("קטגוריה", "Category")}
-                <select value={cat} onChange={(e) => setCat(e.target.value)}>
-                  <option value="">{t("הכול", "All")}</option>
-                  <option value="clothing">{t("בגדים", "Clothing")}</option>
-                  <option value="shoes">{t("נעליים", "Shoes")}</option>
-                  <option value="accessories">
-                    {t("אקססוריז", "Accessories")}
-                  </option>
-                </select>
-              </label>
-              <label>
-                {t("עד מחיר", "Up to")}{" "}
-                {money(max ?? Math.max(299, ...listedProducts.map((p) => p.price)))}
-                <input
-                  type="range"
-                  aria-label={t("מחיר מרבי", "Maximum price")}
-                  min="0"
-                  max={Math.max(299, ...listedProducts.map((p) => p.price))}
-                  value={max ?? Math.max(299, ...listedProducts.map((p) => p.price))}
-                  onChange={(e) => setMax(Number(e.target.value))}
-                />
-              </label>
-              <label>
-                {t("מיון", "Sort")}
-                <select value={sort} onChange={(e) => setSort(e.target.value)}>
-                  <option value="featured">{t("מומלצים", "Featured")}</option>
-                  <option value="low">
-                    {t("מחיר: מהנמוך לגבוה", "Price: low to high")}
-                  </option>
-                  <option value="high">
-                    {t("מחיר: מהגבוה לנמוך", "Price: high to low")}
-                  </option>
-                </select>
-              </label>
+            <div className="catalogue-heading">
+              <h1>
+                {route === "/wishlist"
+                  ? t("המועדפים שלך", "Your wishlist")
+                  : collection?.title || t("הקולקציה", "The collection")}
+              </h1>
+              <span role="status">{pieces(filtered.length)}</span>
             </div>
-            <MoreFilters
-              products={listedProducts}
+            <FilterBar
               he={he}
+              products={listedProducts}
+              brands={brandOptions}
+              categories={categoryOptions}
               query={query}
               onQuery={setQuery}
               size={filterSize}
@@ -1370,31 +1510,18 @@ export function App() {
               onColor={setFilterColor}
               onlyStock={onlyStock}
               onStock={setOnlyStock}
+              max={max}
+              onMax={setMax}
+              sort={sort}
+              onSort={setSort}
+              count={filtered.length}
+              onClear={clearFilters}
             />
             {query && (
-              <p>
+              <p className="catalogue-query">
                 {t("תוצאות עבור", "Results for")}: “{query}”
               </p>
             )}
-            <div className="results">
-              <span>
-                {filtered.length} {t("פריטים", "items")}
-              </span>
-              <button
-                className="text-button"
-                onClick={() => {
-                  setBrand("");
-                  setCat("");
-                  setQuery("");
-                  setMax(null);
-                  setFilterSize("");
-                  setFilterColor("");
-                  setOnlyStock(false);
-                }}
-              >
-                {t("ניקוי סינון", "Clear filters")}
-              </button>
-            </div>
             {filtered.length ? (
               <div className="product-grid">{filtered.map(card)}</div>
             ) : (
@@ -1406,6 +1533,9 @@ export function App() {
                     "Try adjusting filters or saving pieces to your wishlist.",
                   )}
                 </p>
+                <button className="button dark" onClick={clearFilters}>
+                  {t("ניקוי הסינון", "Clear filters")}
+                </button>
                 <h3>
                   {t("אולי הפריטים האלה יתאימו", "You may like these pieces")}
                 </h3>
@@ -1431,8 +1561,14 @@ export function App() {
           </section>
         ) : route === "/checkout" ? (
           <section className="page checkout">
-            <p className="eyebrow">SHEM / CHECKOUT</p>
-            <h1>{t("פרטי ההזמנה", "Order details")}</h1>
+            <div className="catalogue-heading">
+              <h1>{t("פרטי ההזמנה", "Order details")}</h1>
+              {cart.length > 0 && !checkoutLocked && (
+                <a href="#/cart" className="text-link">
+                  {t("עריכת הסל", "Edit bag")}
+                </a>
+              )}
+            </div>
             {!cart.length &&
             !sessionStorage.getItem("shem-checkout-session") ? (
               cartContent()
@@ -1443,7 +1579,103 @@ export function App() {
                   (checkoutLocked ? " checkout-is-locked" : "")
                 }
               >
-                <div>
+                <aside
+                  className="order-summary"
+                  aria-label={t("סיכום הזמנה", "Order summary")}
+                >
+                  <details
+                    open={wide || summaryOpen}
+                    onToggle={(e) => {
+                      if (!wide) setSummaryOpen(e.currentTarget.open);
+                    }}
+                  >
+                    <summary>
+                      <span>
+                        {t("סיכום הזמנה", "Order summary")} · {pieces(count)}
+                      </span>
+                      <b>{money(payable)}</b>
+                    </summary>
+                    <h2>{t("סיכום הזמנה", "Order summary")}</h2>
+                    {cart.map((c) => {
+                      const p = products.find((p) => p.id === c.id);
+                      return (
+                        <div
+                          className="order-line"
+                          key={c.id + c.size + (c.variantId || "")}
+                        >
+                          <img
+                            src={
+                              p?.imageUrl ||
+                              `/assets/${p?.image || p?.id || "knit"}.png`
+                            }
+                            {...imgVariants(p, p?.imageUrl, SIZES.orderLine)}
+                            alt=""
+                          />
+                          <span>
+                            {t(
+                              p?.he || "פריט אינו זמין",
+                              p?.en || "Unavailable item",
+                            )}
+                            <small>
+                              {c.size} · {lineColour(p, c, he)} · ×{c.qty}
+                            </small>
+                          </span>
+                          <b>
+                            {money(
+                              (currentQuote?.items?.find(
+                                (i) =>
+                                  i.id === c.id &&
+                                  i.size === c.size &&
+                                  (i.variantId || "") === (c.variantId || ""),
+                              )?.price ??
+                                p?.price ??
+                                0) * c.qty,
+                            )}
+                          </b>
+                        </div>
+                      );
+                    })}
+                    {!checkoutLocked && (
+                      <CouponQuote
+                        cart={cart}
+                        shipping={shipping}
+                        code={couponCode}
+                        setCode={setCouponCode}
+                        onQuote={setQuote}
+                        onProblem={setQuoteProblem}
+                        connected={catalogueConnected}
+                        he={he}
+                      />
+                    )}
+                    <div className="summary-line">
+                      <span>
+                        {t("פריטים כולל מע״מ", "Items including VAT")}
+                      </span>
+                      {money(total)}
+                    </div>
+                    {discount > 0 && (
+                      <div className="summary-line">
+                        <span>{t("הנחת קופון", "Promotion discount")}</span>
+                        <span dir="ltr">-{money(discount)}</span>
+                      </div>
+                    )}
+                    <div className="summary-line">
+                      <span>{t("משלוח", "Shipping")}</span>
+                      {money(delivery)}
+                    </div>
+                    <div className="summary-line total">
+                      <b>{t("סה״כ", "Total")}</b>
+                      <b>{money(payable)}</b>
+                    </div>
+                    <p className="muted">
+                      {t(
+                        "המחירים כוללים מע״מ. הסכום יאומת לפני התשלום.",
+                        "Prices include VAT. Your total is verified before payment.",
+                      )}
+                    </p>
+                  </details>
+                </aside>
+                <div className="checkout-form">
                   <HomeCheckout
                     onReview={(q) =>
                       setQuote({ ...q, signature: quoteSignature })
@@ -1456,89 +1688,9 @@ export function App() {
                     customer={customer}
                     setCustomer={setCustomer}
                     operations={storeContent.operations || {}}
+                    payable={payable}
                   />
                 </div>
-                <aside className="order-summary">
-                  <h2>{t("סיכום הזמנה", "Order summary")}</h2>
-                  {cart.map((c) => {
-                    const p = products.find((p) => p.id === c.id);
-                    return (
-                      <div
-                        className="order-line"
-                        key={c.id + c.size + (c.variantId || "")}
-                      >
-                        <img
-                          src={
-                            p?.imageUrl ||
-                            `/assets/${p?.image || p?.id || "knit"}.png`
-                          }
-                          {...imgVariants(p, p?.imageUrl, SIZES.orderLine)}
-                          alt=""
-                        />
-                        <span>
-                          {t(
-                            p?.he || "פריט אינו זמין",
-                            p?.en || "Unavailable item",
-                          )}
-                          <small>
-                            {c.size} · {lineColour(p, c, he)} · ×{c.qty}
-                          </small>
-                        </span>
-                        <b>
-                          {money(
-                            (currentQuote?.items?.find(
-                              (i) =>
-                                i.id === c.id &&
-                                i.size === c.size &&
-                                (i.variantId || "") === (c.variantId || ""),
-                            )?.price ??
-                              p?.price ??
-                              0) * c.qty,
-                          )}
-                        </b>
-                      </div>
-                    );
-                  })}
-                  {!checkoutLocked && (
-                    <CouponQuote
-                      cart={cart}
-                      shipping={shipping}
-                      code={couponCode}
-                      setCode={setCouponCode}
-                      onQuote={setQuote}
-                      connected={catalogueConnected}
-                      he={he}
-                    />
-                  )}
-                  <div className="summary-line">
-                    <span>
-                      {t("סך פריטים כולל מע״מ", "Items including VAT")}
-                    </span>
-                    {money(total - discount)}
-                  </div>
-                  <div className="summary-line">
-                    <span>{t("משלוח", "Shipping")}</span>
-                    {money(delivery)}
-                  </div>
-                  {discount > 0 && (
-                    <p>
-                      {t("הנחת קופון", "Promotion discount")}: {money(discount)}
-                    </p>
-                  )}
-                  <div className="summary-line total">
-                    <b>{t("סה״כ", "Total")}</b>
-                    <b>{money(total + delivery - discount)}</b>
-                  </div>
-                  <p className="muted">
-                    {t(
-                      "המחירים כוללים מע״מ. הסכום יאומת לפני התשלום.",
-                      "Prices include VAT. Your total is verified before payment.",
-                    )}
-                  </p>
-                  <a href="#/cart" className="text-link">
-                    {t("עריכת הסל", "Edit bag")}
-                  </a>
-                </aside>
               </div>
             )}
           </section>
@@ -1715,7 +1867,7 @@ export function App() {
           }}
         >
           <section
-            className={`drawer ${panel === "brands" ? "designer-drawer" : ""}`}
+            className={`drawer ${panel === "brands" ? "designer-drawer" : ""}${panel === "cart" ? "cart-drawer" : ""}`}
             onPointerMove={(e) => {
               if (
                 e.pointerType !== "mouse" ||
@@ -1744,7 +1896,7 @@ export function App() {
                 }
               >
                 {panel === "cart" ? (
-                  t("סל הקניות", "Your bag")
+                  t("סל הקניות", "Your bag") + (count ? ` (${count})` : "")
                 ) : panel === "brands" ? (
                   <>
                     <span className="designer-menu-caption">
@@ -1774,7 +1926,15 @@ export function App() {
               </button>
             </div>
             {panel === "cart" ? (
-              cartContent()
+              <>
+                {justAdded && (
+                  <p className="cart-added" role="status">
+                    <Check aria-hidden="true" />
+                    {t("הפריט נוסף לסל", "Added to your bag")}
+                  </p>
+                )}
+                {cartContent(true)}
+              </>
             ) : panel === "search" ? (
               <>
                 <form
@@ -1782,6 +1942,7 @@ export function App() {
                   onSubmit={(e) => {
                     e.preventDefault();
                     setCat("");
+                    setType("");
                     setBrand("");
                     setMax(null);
                     go("/shop");

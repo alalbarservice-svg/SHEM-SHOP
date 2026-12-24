@@ -5,6 +5,7 @@ export function CouponQuote({
   code,
   setCode,
   onQuote,
+  onProblem = () => {},
   connected,
   he,
 }) {
@@ -17,6 +18,7 @@ export function CouponQuote({
     const controller = new AbortController();
     setBusy(true);
     setError("");
+    onProblem("");
     onQuote(null);
     fetch("/api/quote", {
       method: "POST",
@@ -30,7 +32,9 @@ export function CouponQuote({
         onQuote({ ...data, signature });
       })
       .catch((e) => {
-        if (e.name !== "AbortError") setError(e.message);
+        if (e.name === "AbortError") return;
+        setError(e.message);
+        onProblem(e.message);
       })
       .finally(() => {
         if (!controller.signal.aborted) setBusy(false);
@@ -39,23 +43,35 @@ export function CouponQuote({
   }, [signature, connected, onQuote]);
   return (
     <div className="coupon-control">
-      <label>
-        {he ? "קוד הטבה" : "Promotion code"}
-        <input
-          value={input}
-          maxLength="40"
-          autoComplete="off"
-          dir="ltr"
-          onChange={(e) => setInput(e.target.value)}
-        />
-      </label>
-      <button
-        className="button dark"
-        disabled={busy || !connected}
-        onClick={() => setCode(input.trim().toUpperCase())}
-      >
-        {he ? "החלת קוד" : "Apply code"}
-      </button>
+      <details>
+        <summary>{he ? "יש לי קוד הטבה" : "I have a promotion code"}</summary>
+        <div className="coupon-row">
+          <label>
+            {he ? "קוד הטבה" : "Promotion code"}
+            <input
+              value={input}
+              maxLength="40"
+              autoComplete="off"
+              dir="ltr"
+              onChange={(e) => setInput(e.target.value)}
+            />
+          </label>
+          <button
+            className="button dark"
+            disabled={busy || !connected}
+            onClick={() => setCode(input.trim().toUpperCase())}
+          >
+            {he ? "החלת קוד" : "Apply code"}
+          </button>
+        </div>
+        {!connected && (
+          <p>
+            {he
+              ? "קודים זמינים לאחר העלאת קטלוג החנות."
+              : "Codes become available with the live catalogue."}
+          </p>
+        )}
+      </details>
       {code && (
         <button
           className="text-button"
@@ -66,13 +82,6 @@ export function CouponQuote({
         >
           {he ? "הסרת קוד" : "Remove code"}
         </button>
-      )}
-      {!connected && (
-        <p>
-          {he
-            ? "קודים זמינים לאחר העלאת קטלוג החנות."
-            : "Codes become available with the live catalogue."}
-        </p>
       )}
       {busy && (
         <p role="status">

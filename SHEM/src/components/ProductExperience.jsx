@@ -3,12 +3,13 @@ import { adminApi } from "../admin-api";
 import { uploadVariants } from "../webp-variants";
 import { productImage, imgVariants, SIZES } from "../experience";
 
-export function ProductGallery({ product, he = true, color = "" }) {
+export function ProductGallery({ product, he = true, color = "", children }) {
   const images = product.images?.length
       ? product.images
       : [{ url: productImage(product), alt: he ? product.he : product.en }],
     [index, setIndex] = useState(0),
     [zoom, setZoom] = useState(false),
+    [loaded, setLoaded] = useState(""),
     start = useRef(null),
     dialog = useRef(null),
     opener = useRef(null);
@@ -30,35 +31,78 @@ export function ProductGallery({ product, he = true, color = "" }) {
       setIndex((i) => (i + delta + images.length) % images.length);
   return (
     <div className="product-gallery">
-      <button
-        ref={opener}
-        className="gallery-main"
-        type="button"
-        onClick={() => setZoom(true)}
-        onTouchStart={(e) => {
-          start.current = e.touches[0].clientX;
-        }}
-        onTouchEnd={(e) => {
-          if (
-            start.current !== null &&
-            Math.abs(e.changedTouches[0].clientX - start.current) > 45
-          )
-            move(e.changedTouches[0].clientX > start.current ? -1 : 1);
-          start.current = null;
-        }}
-      >
-        <img
-          src={active.url}
-          {...imgVariants(product, active.url, SIZES.gallery)}
-          alt={active.alt || (he ? product.he : product.en)}
-          loading="eager"
-          fetchPriority="high"
-          decoding="async"
-        />
-        <span>{he ? "להגדלה" : "Enlarge"} ↗</span>
-      </button>
+      <div className="gallery-stage">
+        <button
+          ref={opener}
+          className="gallery-main"
+          type="button"
+          onClick={() => setZoom(true)}
+          onTouchStart={(e) => {
+            start.current = e.touches[0].clientX;
+          }}
+          onTouchEnd={(e) => {
+            if (
+              start.current !== null &&
+              Math.abs(e.changedTouches[0].clientX - start.current) > 45
+            )
+              move(e.changedTouches[0].clientX > start.current ? -1 : 1);
+            start.current = null;
+          }}
+        >
+          {/* The photo's own corner, blurred, continues its background to the edges of the frame. */}
+          <span
+            className="gallery-fill"
+            aria-hidden="true"
+            style={
+              loaded
+                ? { backgroundImage: `url(${JSON.stringify(loaded)})` }
+                : undefined
+            }
+          />
+          <img
+            key={active.url}
+            ref={(node) => {
+              if (node?.complete && node.currentSrc) setLoaded(node.currentSrc);
+            }}
+            onLoad={(e) => setLoaded(e.currentTarget.currentSrc)}
+            src={active.url}
+            {...imgVariants(product, active.url, SIZES.gallery)}
+            alt={active.alt || (he ? product.he : product.en)}
+            loading="eager"
+            fetchPriority="high"
+            decoding="async"
+          />
+          <span className="gallery-zoom-hint">
+            <span className="sr-only">{he ? "להגדלה" : "Enlarge"}</span>
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" />
+            </svg>
+          </span>
+        </button>
+        {images.length > 1 && (
+          <div className="gallery-dots" aria-hidden="true">
+            {images.map((image, i) => (
+              <i
+                key={image.url + ":" + i}
+                className={i === index ? "on" : ""}
+              />
+            ))}
+          </div>
+        )}
+        {children}
+      </div>
       <div
-        className="gallery-thumbnails"
+        className={`gallery-thumbnails${images.length > 1 ? "" : " is-single"}`}
         aria-label={he ? "תמונות המוצר" : "Product images"}
       >
         {images.map((image, i) => (

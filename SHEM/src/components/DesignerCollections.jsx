@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { InventoryFilters } from "./InventoryFilters";
+import { FilterBar } from "./FilterBar";
 import { matchesAvailability, matchesSearch } from "../experience";
 import { brandLogoAssets } from "../brand-logo-assets";
 import { logoRatios } from "../logo-ratios";
@@ -103,7 +103,10 @@ export function DesignerRails({
               </span>
             </div>
             <>
-              <ProductRail he={he} label={d.name}>
+              <ProductRail
+                he={he}
+                label={he ? `פריטי ${d.name}` : `${d.name} pieces`}
+              >
                 {items.map(card)}
               </ProductRail>
               <div className="designer-cta-row">
@@ -128,6 +131,9 @@ export function DesignerPage({
   gate = true,
   itemTypes = defaultProductTypes,
   initialType = "",
+  onAllBrands = () => {
+    location.hash = "/shop";
+  },
 }) {
   const [type, setType] = useState(initialType),
     [sort, setSort] = useState("featured");
@@ -138,13 +144,18 @@ export function DesignerPage({
     return !k || groupKeys.has(k);
   });
   const hasOther = all.some((p) => !productType(p, itemTypes));
-  const allGroups = hasOther
-    ? [...groups, ["", "אחר", "Other"]]
-    : groups;
+  const allGroups = hasOther ? [...groups, ["", "אחר", "Other"]] : groups;
   const [query, setQuery] = useState(""),
     [size, setSize] = useState(""),
     [color, setColor] = useState(""),
     [onlyStock, setOnlyStock] = useState(false);
+  const clear = () => {
+    setType("");
+    setQuery("");
+    setSize("");
+    setColor("");
+    setOnlyStock(false);
+  };
   const visible = all
     .filter(
       (p) =>
@@ -177,55 +188,49 @@ export function DesignerPage({
             SHEM / THE EDIT
           </span>
         </div>
-        <div className="designer-page-tools">
-          <div className="designer-page-intro">
-            <h2>{he ? "הקולקציה" : "The collection"}</h2>
-            <span>
-              {all.length} {he ? "פריטים" : "pieces"}
-            </span>
-          </div>
-          <nav
-            className="designer-types"
-            aria-label={he ? "סוגי פריטים" : "Product types"}
-          >
-            <button aria-pressed={!type} onClick={() => setType("")}>
-              {he ? "כל הפריטים" : "All pieces"}
-              <span>{all.length}</span>
-            </button>
-            {groups.map(([key, h, e]) => (
-              <button
-                key={key}
-                aria-pressed={type === key}
-                onClick={() => setType(key)}
-              >
-                {he ? h : e}
-                <span>
-                  {all.filter((p) => productType(p, itemTypes) === key).length}
-                </span>
-              </button>
-            ))}
-          </nav>
-          <div className="designer-results">
-            <span>
-              {visible.length} {he ? "פריטים" : "pieces"}
-            </span>
-            <label>
-              {he ? "מיון" : "Sort"}
-              <select value={sort} onChange={(e) => setSort(e.target.value)}>
-                <option value="featured">{he ? "מומלצים" : "Featured"}</option>
-                <option value="low">
-                  {he ? "מחיר מהנמוך לגבוה" : "Price low to high"}
-                </option>
-                <option value="high">
-                  {he ? "מחיר מהגבוה לנמוך" : "Price high to low"}
-                </option>
-              </select>
-            </label>
-          </div>
+        <div className="catalogue-heading">
+          <h2>{he ? "הקולקציה" : "The collection"}</h2>
+          <span role="status">
+            {visible.length === 1
+              ? he
+                ? "פריט אחד"
+                : "1 piece"
+              : `${visible.length} ${he ? "פריטים" : "pieces"}`}
+          </span>
         </div>
-        <InventoryFilters
+        <FilterBar
           products={all}
           he={he}
+          brands={[
+            {
+              key: "",
+              label: he ? "כל המותגים" : "All brands",
+              pressed: false,
+              onPick: onAllBrands,
+            },
+            ...designers.map((d) => ({
+              key: d.slug,
+              label: d.name,
+              pressed: d.slug === designer.slug,
+              onPick: () => {
+                location.hash = `/brand/${d.slug}`;
+              },
+            })),
+          ]}
+          categories={[
+            {
+              key: "",
+              label: he ? "הכול" : "All",
+              pressed: !type,
+              onPick: () => setType(""),
+            },
+            ...groups.map(([key, h, e]) => ({
+              key,
+              label: he ? h : e,
+              pressed: type === key,
+              onPick: () => setType(type === key ? "" : key),
+            })),
+          ]}
           query={query}
           onQuery={setQuery}
           size={size}
@@ -234,6 +239,10 @@ export function DesignerPage({
           onColor={setColor}
           onlyStock={onlyStock}
           onStock={setOnlyStock}
+          sort={sort}
+          onSort={setSort}
+          count={visible.length}
+          onClear={clear}
         />
         {visible.length ? (
           <div className="designer-type-sections">
@@ -269,9 +278,9 @@ export function DesignerPage({
                 ? "לא נמצאו פריטים בסינון שבחרתם"
                 : "No pieces match your filters"}
             </h2>
-            <a className="button dark" href="#/designers">
-              {he ? "למותגים נוספים" : "Explore other designers"}
-            </a>
+            <button className="button dark" onClick={clear}>
+              {he ? "ניקוי הסינון" : "Clear filters"}
+            </button>
           </div>
         ) : null}
         <nav

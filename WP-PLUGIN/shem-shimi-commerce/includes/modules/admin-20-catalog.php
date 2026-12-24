@@ -343,10 +343,15 @@ final class Scc_Admin_Catalog {
         if (!is_file($dir . '/' . $m[1] . '.' . $m[2])) Scc_Admin::fail('תמונת המקור לא נמצאה.', 404);
         $name = $m[1] . '-' . $width . '.webp';
         $path = $dir . '/' . $name;
-        if (!is_file($path)) {
-            $h = @fopen($path, 'xb'); // 'x': never overwrite, also when two uploads race
-            if ($h === false) { if (!is_file($path)) return Scc_Admin::json(['error' => 'אחסון התמונות אינו זמין.'], 503); }
-            else { $ok = fwrite($h, $bytes) === strlen($bytes); fclose($h); if (!$ok) { @unlink($path); return Scc_Admin::json(['error' => 'אחסון התמונות אינו זמין.'], 503); } }
+        if (is_link($path)) return Scc_Admin::json(['error' => 'אחסון התמונות אינו זמין.'], 503); // never follow a link out of the media dir
+        if (!self::webp_ok($path)) {
+            // Written to a temp file first, so a crash never leaves a half file under the real name. link() publishes it only when the name is
+            // free (never overwrites, also when two uploads race); a broken left-over (empty / not WebP) is replaced instead.
+            $tmp = $dir . '/.tmp-' . Scc_Admin::uuid() . '.webp';
+            if (file_put_contents($tmp, $bytes, LOCK_EX) !== strlen($bytes)) { @unlink($tmp); return Scc_Admin::json(['error' => 'אחסון התמונות אינו זמין.'], 503); }
+            $ok = file_exists($path) && !is_link($path) && is_file($path) ? @rename($tmp, $path) : (@link($tmp, $path) || self::webp_ok($path));
+            @unlink($tmp);
+            if (!$ok || !self::webp_ok($path)) return Scc_Admin::json(['error' => 'אחסון התמונות אינו זמין.'], 503);
         }
         return Scc_Admin::json(['url' => '/media/products/' . $name, 'width' => $width], 201);
     }
@@ -392,6 +397,12 @@ final class Scc_Admin_Catalog {
         ]);
     }
     private static function store_products(): Scc_Admin_Store { return Scc_Admin::store('products'); }
+    /** A complete-looking WebP file (not a link): at least 100 bytes with the RIFF/WEBP header. */
+    private static function webp_ok(string $path): bool {
+        if (is_link($path) || !is_file($path) || filesize($path) < 100) return false;
+        $h = @file_get_contents($path, false, null, 0, 12);
+        return is_string($h) && substr($h, 0, 4) === 'RIFF' && substr($h, 8, 4) === 'WEBP';
+    }
     public static function serve_media(): void {
         $p = '/' . trim(rawurldecode(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/'), '/');
         if (strpos($p, '/media/') !== 0) return;

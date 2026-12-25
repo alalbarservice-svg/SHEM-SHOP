@@ -229,3 +229,8 @@ Built on staging: SHIMI-PAY/shimi-pay (session, PayPal create/capture, signed ca
 - Not verified: real phone, screen reader, real payment, live site. Server replies for the total, help and failures were simulated.
 - Open: WP-THEMES was not rebuilt; not merged; not deployed; loafers.png is a truncated file; heading order h1 to h3 on the SHIMI listing and bag (existed before).
 - Next: owner review of the before and after screens, then separate approvals for merge, theme rebuild and deploy.
+
+## Update 25.12.2026 (merge to master)
+- design/upgrade-20261224 merged into master after owner approval. Previous master: ae5971f. Rollback: revert the merge commit with `git revert -m 1`.
+- WP-THEMES holds the build of 21.12 and does not include the design upgrade yet. Nothing was deployed.
+- Next: separate owner approvals for theme rebuild and for deploy.

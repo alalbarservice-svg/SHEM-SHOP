@@ -148,3 +148,7 @@
 - Owner chose direction A for SHEM on phone and desktop. Direction B was rejected.
 - Owner approved all rows of the change table: SHEM 1-12 and SHIMI 13-17, then commit and push of branch design/upgrade-20261224. Merge to master, theme rebuild and deploy were not approved.
 - When the SHEM catalogue cannot be loaded, the store shows a message and a retry button, never the built-in demo items. The demo items stay in the code.
+
+## 25.12.2026 - merge to master
+- Owner chose to complete the 12.11 conditions first, received hero image 3, the 23 logos and phone test files of both stores, and confirmed: all in order, merge approved. The phone model and browser were not stated.
+- Scope approved: all of design/upgrade-20261224 (118 commits since ae5971f) into master. No theme rebuild and no deploy were approved.

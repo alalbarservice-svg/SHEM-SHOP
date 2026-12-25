@@ -13,6 +13,7 @@ import {
   adjustLoyalty,
   paymentCallback,
   setting,
+  withoutContactKeys,
   publicCommerce,
 } from "./management.js";
 import { publicOperations, adminOperations } from "./operations.js";
@@ -95,7 +96,10 @@ async function handleApi(request, env) {
       const value = (await getSetting(env.DB, "store")) || {};
       return json({
         ...(await setting(env.DB, "content")),
-        operations: await setting(env.DB, "operations"),
+        // SHIMI never serves WhatsApp or Instagram (any key case), even when a value was saved earlier (null-safe).
+        operations: withoutContactKeys(
+          (await setting(env.DB, "operations")) || {},
+        ),
         heroTitle:
           (await setting(env.DB, "content")).heroTitle || value.heroTitle,
         heroSubtitle:
@@ -225,7 +229,7 @@ async function handleApi(request, env) {
     if (path === "/api/admin/session" && method === "GET")
       return json({
         authorized: true,
-        contactEmail: env.ADMIN_CONTACT_EMAIL || "your.shem88@gmail.com",
+        contactEmail: env.ADMIN_CONTACT_EMAIL || "barlieon341@gmail.com",
         signedInEmail:
           request.headers.get("oai-authenticated-user-email") || "",
         ownershipTransferred: false,
@@ -309,7 +313,7 @@ async function handleApi(request, env) {
         data.value = {
           heroTitle: str(v.heroTitle, 100),
           heroSubtitle: str(v.heroSubtitle, 200),
-          contactEmail: env.ADMIN_CONTACT_EMAIL || "your.shem88@gmail.com",
+          contactEmail: env.ADMIN_CONTACT_EMAIL || "barlieon341@gmail.com",
           warehouseSystem: str(v.warehouseSystem, 200),
           brands: Array.isArray(v.brands)
             ? v.brands

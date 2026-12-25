@@ -39,7 +39,7 @@ export const designers = [
   { slug: "miu-miu", name: "Miu Miu", aliases: ["miu miu", "miumiu"] },
   { slug: "moncler", name: "Moncler", aliases: ["moncler"] },
 ];
-export const productTypes = [
+export const defaultProductTypes = [
   ["shirts", "חולצות", "Shirts"],
   ["trousers", "מכנסיים", "Trousers"],
   ["knitwear", "סריגים", "Knitwear"],
@@ -48,6 +48,16 @@ export const productTypes = [
   ["accessories", "אקססוריז", "Accessories"],
   ["clothing", "בגדים נוספים", "More clothing"],
 ];
+export const productTypes = defaultProductTypes;
+// Item categories are managed in the admin (store.itemTypes: [{key, he, en}]).
+// Without a configured list the built-in list is used.
+export function normalizeItemTypes(list) {
+  if (!Array.isArray(list) || !list.length) return defaultProductTypes;
+  const rows = list
+    .filter((t) => t && typeof t.key === "string" && t.key)
+    .map((t) => [t.key, t.he || t.key, t.en || t.he || t.key]);
+  return rows.length ? rows : defaultProductTypes;
+}
 export const designerFor = (name) =>
   designers.find((d) =>
     d.aliases.includes(
@@ -56,21 +66,30 @@ export const designerFor = (name) =>
         .toLowerCase(),
     ),
   );
-export const designerProducts = (products, designer) =>
+// A shown item is active, not archived and in stock.
+export const isShownItem = (p) =>
+  p.active !== false &&
+  !p.archived &&
+  (p.stock === undefined || p.stock === null || Number(p.stock) > 0);
+// gate=true (connected catalogue): the same rule as visibleDesigners, so a brand listed
+// there always has pieces here. gate=false (fallback catalogue): the lenient rule, unchanged.
+export const designerProducts = (products, designer, gate = false) =>
   products.filter(
     (p) =>
-      p.active !== false &&
-      !p.archived &&
+      (gate ? isListed(p) : isShownItem(p)) &&
       designerFor(p.brand)?.slug === designer.slug,
   );
-export function productType(p) {
-  if (productTypes.some(([key]) => key === p.productType)) return p.productType;
+export function productType(p, types = defaultProductTypes) {
+  if (types.some(([key]) => key === p.productType)) return p.productType;
   // Existing catalogue asset keys explicitly represent product types. Unknown items stay generic.
-  if (p.cat === "shoes" || p.cat === "accessories") return p.cat;
-  return (
-    { shirt: "shirts", trousers: "trousers", knit: "knitwear" }[p.image] ||
-    "clothing"
-  );
+  let key;
+  if (p.cat === "shoes" || p.cat === "accessories") key = p.cat;
+  else
+    key =
+      { shirt: "shirts", trousers: "trousers", knit: "knitwear" }[p.image] ||
+      "clothing";
+  // If the inferred built-in type was removed from the admin list, the item has no category.
+  return types.some(([k]) => k === key) ? key : "";
 }
 
 /** A piece counts as displayed only when it is active, not archived and in stock. */
@@ -81,17 +100,34 @@ export const hasStock = (p) => {
   return p.stock > 0;
 };
 export const isListed = (p) => p.active !== false && !p.archived && hasStock(p);
-/** Designers with at least one displayed piece. Others disappear automatically. */
-export const visibleDesigners = (products) =>
+/** Designers with at least one piece in stock. Others disappear automatically, in every mode.
+ *  gate=true (connected catalogue): isListed. gate=false (built-in catalogue): isShownItem. */
+export const visibleDesigners = (products, gate = true) =>
   designers.filter((d) =>
-    products.some((p) => isListed(p) && designerFor(p.brand)?.slug === d.slug),
+    products.some(
+      (p) =>
+        (gate ? isListed(p) : isShownItem(p)) &&
+        designerFor(p.brand)?.slug === d.slug,
+    ),
   );
 /** Product types of one designer with at least one displayed piece (gate=false: no stock rule). */
-export const visibleProductTypes = (products, designer, gate = true) => {
+export const visibleProductTypes = (
+  products,
+  designer,
+  gate = true,
+  types = defaultProductTypes,
+) => {
+  // gate=false applies no stock rule: only active, not archived and of this designer.
   const keys = new Set(
-    designerProducts(products, designer)
+    products
+      .filter(
+        (p) =>
+          p.active !== false &&
+          !p.archived &&
+          designerFor(p.brand)?.slug === designer.slug,
+      )
       .filter((p) => !gate || isListed(p))
-      .map(productType),
+      .map((p) => productType(p, types)),
   );
-  return productTypes.filter(([key]) => keys.has(key));
+  return types.filter(([key]) => keys.has(key));
 };

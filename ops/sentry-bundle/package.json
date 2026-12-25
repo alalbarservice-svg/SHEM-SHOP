@@ -1,0 +1,11 @@
+{
+  "name": "scc-sentry-bundle",
+  "private": true,
+  "description": "Builds the vendored Sentry browser SDK file for the shem-shimi-commerce plugin (staging error monitoring). Not deployed.",
+  "type": "module",
+  "scripts": { "build": "bash build.sh" },
+  "devDependencies": {
+    "@sentry/browser": "10.78.2",
+    "esbuild": "0.25.12"
+  }
+}

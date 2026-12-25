@@ -383,7 +383,7 @@
   gap: 20px;
   padding-block: 24px;
   margin-block-end: 24px;
-  border-block-end: 1px solid #e8e4dc;
+  border-block-end: 1px solid #C9A96A;
 }
 .inventory-filters label {
   display: grid;
@@ -415,7 +415,7 @@
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #777;
+  color: #767676;
   border-block-end: 2px solid #e8e4dc;
   padding-block-end: 14px;
 }
@@ -464,7 +464,7 @@
   margin-block-start: 24px;
 }
 .measurement-choice {
-  border-block-start: 1px solid #ddd;
+  border-block-start: 1px solid #C9A96A;
   background: #faf9f6;
   padding: 12px 24px;
   display: flex;

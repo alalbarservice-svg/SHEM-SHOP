@@ -1,10 +1,15 @@
-import { ChannelProduct, ChannelConsole } from "./ChannelManagement";
-import { useEffect, useState } from "react";
+import { SizePicker, ONE_SIZE, normalizeSizes, parseSizes } from "./SizePicker";
+import { lazy, Suspense, useEffect, useState } from "react";
+// The channel-link UI is loaded on demand from /admin-private/ so it is never part of the public bundle.
+const ChannelProduct = lazy(() => import("./ChannelManagement").then((m) => ({ default: m.ChannelProduct })));
+const ChannelConsole = lazy(() => import("./ChannelManagement").then((m) => ({ default: m.ChannelConsole })));
 import { adminApi } from "../admin-api";
 import { exportCSV } from "./AdminOperations";
 import { money } from "../commerce";
 import { ProductPresentationEditor } from "./ProductExperience";
 import { ExperienceAdmin } from "./ExperienceAdmin";
+import { ImageOptimizer } from "./ImageOptimizer";
+import { uploadImage } from "../webp-variants";
 const draftId = () =>
   crypto.randomUUID?.() ||
   "draft-" +
@@ -60,7 +65,7 @@ const definitions = {
       text("price", "מחיר", "number", true),
       text("previousPrice", "מחיר לפני מבצע", "number"),
       text("stock", "מלאי כולל", "number", true),
-      text("sizesText", "מידות בהפרדה בפסיק"),
+      text("sizesText", "מידות המוצר", "sizes"),
       text("color", "צבע"),
       text("description", "תיאור", "textarea"),
       text("material", "הרכב בד"),
@@ -192,29 +197,6 @@ const definitions = {
   },
 };
 const settingsDefinitions = {
-  invoice: {
-    title: "תבנית חשבונית עסקה של SHEM",
-    defaults: {
-      displayName: "SHEM",
-      documentTitle: "חשבונית עסקה",
-      numberPrefix: "SHEM-",
-      vatMode: "",
-      vatRate: 0,
-    },
-    fields: [
-      text("legalName", "שם העסק המשפטי"),
-      text("registrationNumber", "מספר עסק"),
-      text("address", "כתובת העסק"),
-      text("phone", "טלפון העסק"),
-      text("email", "אימייל העסק", "email"),
-      text("displayName", "שם מסחרי במסמך"),
-      text("documentTitle", "כותרת מסמך"),
-      text("numberPrefix", "קידומת מספור"),
-      text("vatMode", "מצב מע״מ", "vatMode"),
-      text("vatRate", "אחוז מע״מ", "number"),
-      text("documentFooter", "טקסט תחתון במסמך", "textarea"),
-    ],
-  },
   home: {
     title: "חיבור סליקה דרך אתר הבית",
     defaults: { enabled: false, protocolVersion: "shem-home-v1" },
@@ -266,7 +248,7 @@ const settingsDefinitions = {
       expressDays: 1,
       lowStockThreshold: 3,
       instagram: "new.shem",
-      whatsapp: "972529586766",
+      whatsapp: "972507974021",
       checkoutEnabled: false,
     },
     fields: [
@@ -375,7 +357,16 @@ const options = {
 function Fields({ fields, value, onChange, disabled = false }) {
   return (
     <div className="admin-form-grid">
-      {fields.map((f) => (
+      {fields.map((f) =>
+        f.type === "sizes" ? (
+          <SizePicker
+            key={f.key}
+            label={f.label}
+            value={value[f.key]}
+            disabled={disabled || f.disabled}
+            onChange={(next) => onChange({ ...value, [f.key]: next })}
+          />
+        ) : (
         <label key={f.key}>
           {f.label}
           {options[f.type] ? (
@@ -431,7 +422,8 @@ function Fields({ fields, value, onChange, disabled = false }) {
             />
           )}
         </label>
-      ))}
+        ),
+      )}
     </div>
   );
 }
@@ -465,12 +457,6 @@ function SettingForm({ kind, onNotice }) {
   return (
     <section className="admin-panel">
       <h2>{def.title}</h2>
-      {kind === "invoice" && (
-        <p>
-          המסמך יופק לאחר אישור תשלום, עם פרטי ההזמנה והלקוח. חשבונית עסקה אינה
-          חשבונית מס או קבלה. יש לבחור מעמד מע״מ בהתאם לעסק.
-        </p>
-      )}
       {kind === "home" && (
         <p>
           התשלום יוצג בתוך SHEM דרך מסך מאובטח של אתר הבית. כתובת חיבור ומפתח
@@ -503,7 +489,9 @@ function SettingForm({ kind, onNotice }) {
                   onChange={(e) => {
                     const a = [...(value.heroImages || [])];
                     a[i] = e.target.value;
-                    setValue({ ...value, heroImages: a });
+                    const sets = [...(value.heroImageSets || [])];
+                    sets[i] = null;
+                    setValue({ ...value, heroImages: a, heroImageSets: sets });
                   }}
                 />
                 <input
@@ -517,16 +505,18 @@ function SettingForm({ kind, onNotice }) {
                     setBusy(true);
                     setError("");
                     try {
-                      const result = await adminApi("media", {
-                        method: "POST",
-                        body: file,
-                        headers: { "content-type": file.type },
-                      });
+                      const result = await uploadImage(file, adminApi);
                       setValue((previous) => {
                         const a = [...(previous.heroImages || [])];
                         a[i] = result.url;
-                        return { ...previous, heroImages: a };
+                        const sets = [...(previous.heroImageSets || [])];
+                        sets[i] = result.imageSet || null;
+                        return { ...previous, heroImages: a, heroImageSets: sets };
                       });
+                      if (result.error)
+                        setError(
+                          `התמונה הועלתה (מקור בלבד). המרה ל-WebP נכשלה (פרט טכני: ${result.error}). האתר יציג את המקור.`,
+                        );
                     } catch (error) {
                       setError(error.message);
                     } finally {
@@ -606,15 +596,6 @@ function SettingForm({ kind, onNotice }) {
           שמירת הגדרות {def.title}
         </button>
       </form>
-      {kind === "invoice" && (
-        <a
-          href="/api/admin/manage/template-preview.pdf"
-          target="_blank"
-          rel="noreferrer"
-        >
-          תצוגה מקדימה של התבנית עם נתוני דוגמה
-        </a>
-      )}
     </section>
   );
 }
@@ -652,6 +633,16 @@ export function Management({ section, onChange }) {
     setError("");
     try {
       setProducts(await adminApi("products"));
+      try {
+        const st = (await adminApi("settings")).store;
+        if (Array.isArray(st?.itemTypes) && st.itemTypes.length)
+          options.productType = [
+            ["", "לפי סוג הפריט הקיים"],
+            ...st.itemTypes.map((t) => [t.key, t.he]),
+          ];
+      } catch {
+        /* keep the built-in list */
+      }
       if (def) setRows(await api(kind));
       if (section === "orders") {
         setLoyaltyCards(await api("cards"));
@@ -708,11 +699,26 @@ export function Management({ section, onChange }) {
     await run(async () => {
       let v = { ...editor };
       if (section === "products") {
-        v.sizes = (v.sizesText || "")
-          .split(",")
-          .map((x) => x.trim())
-          .filter(Boolean);
+        const previousSizes = Array.isArray(editor.sizes) ? editor.sizes : [];
+        v.sizes = normalizeSizes(parseSizes(v.sizesText));
         delete v.sizesText;
+        const onlyOneSize = (list) => list.length === 1 && list[0] === ONE_SIZE;
+        if (onlyOneSize(previousSizes) !== onlyOneSize(v.sizes)) {
+          // Moving to or from One Size: the stock moves with it so the total still matches.
+          if (v.variants?.length)
+            throw new Error(
+              "במוצר עם גרסאות יש לעדכן קודם את המידות בגרסאות, ואז לעבור ל-One Size או ממנו.",
+            );
+          if (v.sizeStock) {
+            const total = Object.values(v.sizeStock).reduce(
+              (n, x) => n + Number(x || 0),
+              0,
+            );
+            v.sizeStock = Object.fromEntries(
+              v.sizes.map((s, i) => [s, i === 0 ? total : 0]),
+            );
+          }
+        }
         if (v.variants?.length) {
           v.stock = v.variants.reduce((n, x) => n + Number(x.stock || 0), 0);
           v.sizeStock = Object.fromEntries(
@@ -971,9 +977,18 @@ export function Management({ section, onChange }) {
                         )}
                       </td>
                       <td>
-                        {r.archived
-                          ? "בארכיון"
-                          : r.status || (r.active ? "מפורסם" : "טיוטה")}
+                        <span
+                          className="admin-badge"
+                          data-status={
+                            r.archived
+                              ? "archived"
+                              : r.status || (r.active ? "active" : "draft")
+                          }
+                        >
+                          {r.archived
+                            ? "בארכיון"
+                            : r.status || (r.active ? "מפורסם" : "טיוטה")}
+                        </span>
                       </td>
                       <td>
                         <div className="admin-row-actions">
@@ -1045,17 +1060,25 @@ export function Management({ section, onChange }) {
                             r.paymentStatus === "paid" && (
                               <button
                                 disabled={busy}
-                                onClick={() =>
-                                  run(() =>
-                                    api(
-                                      "orders/" + r.id + "/issue-document",
-                                      "POST",
-                                      {},
-                                    ),
-                                  )
-                                }
+                                onClick={() => {
+                                  const w = window.open("about:blank", "_blank");
+                                  run(async () => {
+                                    try {
+                                      const d = await api(
+                                        "orders/" + r.id + "/issue-document",
+                                        "POST",
+                                        {},
+                                      );
+                                      if (d?.editorUrl && w) w.location.href = d.editorUrl;
+                                      else if (w) w.close();
+                                    } catch (e) {
+                                      if (w) w.close();
+                                      throw e;
+                                    }
+                                  });
+                                }}
                               >
-                                הפקת מסמך / ניסיון שליחה
+                                הפקת חשבונית ב-SHEM DOK
                               </button>
                             )}
                           {section === "orders" &&
@@ -1250,7 +1273,7 @@ export function Management({ section, onChange }) {
             />
             {section === "products" && (
               <>
-                <ChannelProduct product={editor} onChange={setLinkedProduct} />
+                <Suspense fallback={null}><ChannelProduct product={editor} onChange={setLinkedProduct} /></Suspense>
                 <ProductPresentationEditor
                   value={editor}
                   onChange={update}
@@ -1763,6 +1786,7 @@ export function Management({ section, onChange }) {
       )}
       {["control", "integrations"].includes(section) && (
         <>
+          {section === "control" && <ImageOptimizer />}
           <section className="admin-panel">
             <h2>מצב מוכנות וחיבורים</h2>
             {health && (
@@ -1770,7 +1794,7 @@ export function Management({ section, onChange }) {
                 {[
                   ["database", "מסד נתונים"],
                   ["media", "אחסון תמונות"],
-                  ["invoiceComplete", "פרטי תבנית חשבונית מלאים"],
+                  ["invoiceComplete", "SHEM DOK מוכן להפקת חשבוניות"],
                   ["mailConfigured", "שירות מייל מוגדר"],
                   ["homeConfigured", "סודות חיבור אתר הבית מוגדרים"],
                   ["homeEnabled", "חיבור אתר הבית מאושר בממשק"],
@@ -1861,7 +1885,7 @@ export function Management({ section, onChange }) {
           </section>
           {section === "integrations" && (
             <>
-              <ChannelConsole />
+              <Suspense fallback={null}><ChannelConsole /></Suspense>
               <SettingForm
                 kind="home"
                 onNotice={async (message) => {
@@ -1875,19 +1899,16 @@ export function Management({ section, onChange }) {
                   }
                 }}
               />
-              <SettingForm
-                kind="invoice"
-                onNotice={async (message) => {
-                  setNotice(message);
-                  if (["integrations", "control"].includes(section)) {
-                    try {
-                      setHealth(await api("status"));
-                    } catch (e) {
-                      setError(e.message);
-                    }
-                  }
-                }}
-              />
+              <section className="admin-panel">
+                <h2>חשבוניות</h2>
+                <p>
+                  חשבוניות מופקות ומנוהלות בממשק SHEM DOK בלבד: הפקה אוטומטית
+                  לתשלום בכרטיס או PayPal, והפקה ידנית לכל אמצעי תשלום.
+                </p>
+                <a href="/wp-admin/admin.php?page=shem-dok" target="_blank" rel="noreferrer">
+                  פתיחת SHEM DOK
+                </a>
+              </section>
             </>
           )}
         </>

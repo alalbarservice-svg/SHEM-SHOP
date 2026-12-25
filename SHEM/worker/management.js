@@ -1,3 +1,4 @@
+import { cleanImageSet } from "./customer-experience.js";
 import {
   reserveStock,
   releaseStock,
@@ -795,7 +796,7 @@ export async function management(request, env) {
       }
       v.checkoutEnabled = d.checkoutEnabled === true;
       v.instagram = str(d.instagram || "new.shem", 100);
-      v.whatsapp = str(d.whatsapp || "972529586766", 40);
+      v.whatsapp = str(d.whatsapp || "972507974021", 40);
       if (
         !/^[a-zA-Z0-9_.]{1,100}$/.test(v.instagram) ||
         !/^[0-9]{8,15}$/.test(v.whatsapp)
@@ -826,14 +827,19 @@ export async function management(request, env) {
       v.arrivalsTitle = str(d.arrivalsTitle || "חדשים באתר שלנו", 100);
       v.saleTitle = str(d.saleTitle || "פריטים בסוף עונה", 100);
       v.announcement = str(d.announcement, 300);
-      v.heroImages = (Array.isArray(d.heroImages) ? d.heroImages : [])
+      const heroPairs = (Array.isArray(d.heroImages) ? d.heroImages : [])
+        .map((s, i) => [s, d.heroImageSets?.[i]])
         .filter(
-          (s) =>
+          ([s]) =>
             typeof s === "string" &&
             /^\/(assets|media)\/[\w./-]+$/.test(s) &&
             !s.includes(".."),
         )
         .slice(0, 3);
+      v.heroImages = heroPairs.map(([s]) => s);
+      // WebP width lists per slide (same order as heroImages); only kept when they belong to that image.
+      const heroSets = heroPairs.map(([s, set]) => cleanImageSet(set, s) || null);
+      if (heroSets.some(Boolean)) v.heroImageSets = heroSets;
       v.blocks = (Array.isArray(d.blocks) ? d.blocks : [])
         .slice(0, 30)
         .map((b, i) => ({

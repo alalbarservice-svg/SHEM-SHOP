@@ -2,6 +2,43 @@ export const productImage = (p) =>
   p?.images?.[0]?.url ||
   p?.imageUrl ||
   `/assets/${p?.image || p?.id || "knit"}.png`;
+// WebP variants. imageSet is only the list of widths that exist, e.g. [480, 800, 1086]; the URLs are derived from the
+// original (/media/products/<uuid>.<ext> -> /media/products/<uuid>-<w>.webp). Without imageSet the image renders as before.
+const ORIGINAL_IMAGE = /^\/media\/products\/([a-f0-9-]{36})\.(png|jpg|webp)$/;
+export const variantUrl = (url, width) =>
+  String(url).replace(ORIGINAL_IMAGE, `/media/products/$1-${width}.webp`);
+export const imageSetFor = (p, url) => {
+  const set =
+    (p?.imageSet && p.imageUrl === url ? p.imageSet : null) ||
+    p?.images?.find((i) => i.url === url)?.imageSet;
+  return Array.isArray(set) ? set : null;
+};
+export const imgSrcSet = (url, widths) => {
+  if (!ORIGINAL_IMAGE.test(url || "") || !Array.isArray(widths)) return undefined;
+  const list = widths
+    .filter((w) => Number.isInteger(w) && w > 0)
+    .sort((a, b) => a - b);
+  return list.length
+    ? list.map((w) => `${variantUrl(url, w)} ${w}w`).join(", ")
+    : undefined;
+};
+// srcSet + sizes for <img>, or {} when the image has no variants.
+export const imgVariants = (p, url, sizes) => {
+  const srcSet = imgSrcSet(url, imageSetFor(p, url));
+  return srcSet ? { srcSet, sizes } : {};
+};
+// Displayed widths measured per breakpoint (390/768/1024/1440).
+export const SIZES = {
+  card: "(max-width: 760px) calc((100vw - 44px) / 2), min(316px, calc((100vw - 108px) / 4))",
+  carousel:
+    "(max-width: 760px) calc((100vw - 60px) / 2), (max-width: 1100px) 29vw, 391px",
+  gallery: "(max-width: 760px) calc(100vw - 32px), (max-width: 1100px) 50vw, 700px",
+  thumb: "80px",
+  zoom: "100vw",
+  cart: "105px",
+  orderLine: "65px",
+  search: "75px",
+};
 export const normalizeSearch = (value) =>
   String(value || "")
     .toLowerCase()
@@ -103,6 +140,68 @@ export function complementaryProducts(products, product, limit = 4) {
     })
     .slice(0, limit);
 }
+// Campaign attribution (Instagram funnel). Only utm_source / utm_medium / utm_campaign from the landing URL's query string,
+// e.g. https://<shem>/?utm_source=instagram&utm_medium=bio&utm_campaign=winter#/shop. Kept for this browser tab only
+// (sessionStorage), sent only together with a consented measurement event. No personal data.
+const ATTR_KEY = "shem-attribution";
+const ATTR_PENDING = "shem-attribution-landing";
+const attrValue = (v) => {
+  const s = String(v || "")
+    .trim()
+    .toLowerCase();
+  // must contain a letter, so a phone number or other bare digits is never kept
+  return /^(?=.*[a-z])[a-z0-9_-]{1,40}$/.test(s) ? s : "";
+};
+export function captureAttribution(search = location.search) {
+  try {
+    const q = new URLSearchParams(search);
+    const source = attrValue(q.get("utm_source"));
+    if (!source) return null;
+    const attr = {
+      source,
+      medium: attrValue(q.get("utm_medium")),
+      campaign: attrValue(q.get("utm_campaign")),
+    };
+    // A reload of the same campaign URL in this tab is not a new landing.
+    if (sessionStorage.getItem(ATTR_KEY) === JSON.stringify(attr)) return null;
+    sessionStorage.setItem(ATTR_KEY, JSON.stringify(attr));
+    sessionStorage.setItem(ATTR_PENDING, "1");
+    return attr;
+  } catch {
+    return null;
+  }
+}
+export function clearAttribution() {
+  sessionStorage.removeItem(ATTR_KEY);
+  sessionStorage.removeItem(ATTR_PENDING);
+}
+export function currentAttribution() {
+  try {
+    const a = JSON.parse(sessionStorage.getItem(ATTR_KEY) || "null");
+    return a && attrValue(a.source)
+      ? {
+          source: attrValue(a.source),
+          medium: attrValue(a.medium),
+          campaign: attrValue(a.campaign),
+        }
+      : {};
+  } catch {
+    return {};
+  }
+}
+const sendEvent = (event, sessionId, detail) =>
+  fetch("/api/experience/events", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      event,
+      sessionId,
+      consent: true,
+      ...detail,
+      ...currentAttribution(),
+    }),
+    keepalive: true,
+  }).catch(() => {});
 export function experienceEvent(event, detail = {}) {
   if (sessionStorage.getItem("shem-analytics-consent") !== "yes") return;
   let sessionId = sessionStorage.getItem("shem-analytics-session");
@@ -110,12 +209,23 @@ export function experienceEvent(event, detail = {}) {
     sessionId = crypto.randomUUID();
     sessionStorage.setItem("shem-analytics-session", sessionId);
   }
-  fetch("/api/experience/events", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ event, sessionId, consent: true, ...detail }),
-    keepalive: true,
-  }).catch(() => {});
+  // The campaign landing is recorded once per tab, at the first consented event (the consent choice usually comes after landing).
+  if (
+    sessionStorage.getItem(ATTR_PENDING) === "1" &&
+    currentAttribution().source
+  ) {
+    sessionStorage.removeItem(ATTR_PENDING);
+    if (event !== "campaign_landing")
+      sendEvent("campaign_landing", sessionId, { route: "other" });
+  }
+  sendEvent(event, sessionId, detail);
+}
+export function recordCampaignLanding() {
+  if (
+    sessionStorage.getItem(ATTR_PENDING) === "1" &&
+    currentAttribution().source
+  )
+    experienceEvent("campaign_landing", { route: "other" });
 }
 export function rememberOrder(session) {
   sessionStorage.setItem(

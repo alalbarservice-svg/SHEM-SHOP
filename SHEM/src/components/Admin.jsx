@@ -1,8 +1,10 @@
 import { Management } from "./Management";
 import { useEffect, useState, useRef } from "react";
+import { uploadVariants } from "../webp-variants";
 import { adminApi } from "../admin-api";
 import { money } from "../commerce";
 import { products as examples } from "../catalogue";
+import { defaultProductTypes } from "../designers";
 import {
   List,
   X,
@@ -13,31 +15,54 @@ import {
   SlidersHorizontal,
   House,
   Storefront,
+  SquaresFour,
+  Cube,
+  Stack,
+  Warehouse,
+  AddressBook,
+  IdentificationCard,
+  CreditCard,
+  ArrowUUpLeft,
+  Crown,
+  SealPercent,
+  Article,
+  Lifebuoy,
+  Gear,
+  Buildings,
+  RocketLaunch,
+  ClockCounterClockwise,
+  ArrowSquareOut,
 } from "@phosphor-icons/react";
 import "./admin.css";
 import { AdminOperations, exportCSV } from "./AdminOperations";
 import { Integrations } from "./Integrations";
 const tabs = [
-  ["overview", "סקירה", House],
-  ["products", "מוצרים", Package],
-  ["brands", "מותגים", Storefront],
-  ["collections", "קולקציות", Package],
-  ["inventory", "מלאי", Package],
-  ["orders", "הזמנות", Receipt],
-  ["customers", "לקוחות מהזמנות", Users],
-  ["crm", "כרטיסי לקוח", Users],
-  ["cards", "כרטיסי מועדון", Users],
-  ["requests", "שירות והחזרות", Receipt],
-  ["members", "מועדון חברים", Users],
-  ["promotions", "מבצעים", Tag],
-  ["content", "תוכן האתר", SlidersHorizontal],
-  ["experience", "עזרה ושירות עצמי", Users],
-  ["settings", "הגדרות", SlidersHorizontal],
-  ["business", "פרטי העסק", Storefront],
-  ["control", "בקרה והשקה", House],
-  ["audit", "יומן פעולות", Receipt],
-  ["integrations", "סליקה וחשבוניות", Receipt],
+  ["overview", "סקירה", SquaresFour, ""],
+  ["products", "מוצרים", Cube, "קטלוג"],
+  ["brands", "מותגים", Storefront, "קטלוג"],
+  ["collections", "קולקציות", Stack, "קטלוג"],
+  ["inventory", "מלאי", Warehouse, "קטלוג"],
+  ["orders", "הזמנות", Receipt, "מכירות ולקוחות"],
+  ["customers", "לקוחות מהזמנות", Users, "מכירות ולקוחות"],
+  ["crm", "כרטיסי לקוח", AddressBook, "מכירות ולקוחות"],
+  ["cards", "כרטיסי מועדון", IdentificationCard, "מכירות ולקוחות"],
+  ["requests", "שירות והחזרות", ArrowUUpLeft, "מכירות ולקוחות"],
+  ["members", "מועדון חברים", Crown, "מכירות ולקוחות"],
+  ["promotions", "מבצעים", SealPercent, "מכירות ולקוחות"],
+  ["content", "תוכן האתר", Article, "האתר"],
+  ["experience", "עזרה ושירות עצמי", Lifebuoy, "האתר"],
+  ["settings", "הגדרות", Gear, "מערכת"],
+  ["business", "פרטי העסק", Buildings, "מערכת"],
+  ["control", "בקרה והשקה", RocketLaunch, "מערכת"],
+  ["audit", "יומן פעולות", ClockCounterClockwise, "מערכת"],
+  ["integrations", "סליקה וחשבוניות", CreditCard, "מערכת"],
 ];
+const tabGroups = tabs.reduce((groups, tab) => {
+  const last = groups[groups.length - 1];
+  if (last && last.name === tab[3]) last.items.push(tab);
+  else groups.push({ name: tab[3], items: [tab] });
+  return groups;
+}, []);
 const blank = {
   he: "",
   en: "",
@@ -93,6 +118,23 @@ const initialStore = {
     "Miu Miu",
     "Moncler",
   ],
+};
+const defaultItemTypes = defaultProductTypes.map(([key, he, en]) => ({
+  key,
+  he,
+  en,
+}));
+const itemTypeKey = (en, taken) => {
+  const base =
+    String(en || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 24) || "cat";
+  let key = base,
+    n = 2;
+  while (taken.includes(key)) key = `${base}-${n++}`;
+  return key;
 };
 export function Admin({ route }) {
   const section =
@@ -173,6 +215,12 @@ export function Admin({ route }) {
     setNotice("");
     setMobile(false);
   }, [section]);
+  useEffect(() => {
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    document
+      .querySelector(".admin-sidebar nav .selected")
+      ?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+  }, [section]);
   const action = async (fn, message) => {
     if (busy) return;
     setBusy(true);
@@ -180,7 +228,7 @@ export function Admin({ route }) {
     setNotice("");
     try {
       await fn();
-      setNotice(message);
+      setNotice(typeof message === "function" ? message() : message);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -198,6 +246,11 @@ export function Admin({ route }) {
       setEdit(null);
     }, "המוצר נשמר בשרת.");
   };
+  const itemTypes =
+    Array.isArray(store.itemTypes) && store.itemTypes.length
+      ? store.itemTypes
+      : defaultItemTypes;
+  const [newType, setNewType] = useState({ he: "", en: "" });
   const saveSetting = (key, value) =>
     action(
       () =>
@@ -276,20 +329,39 @@ export function Admin({ route }) {
           <X />
         </button>
         <nav aria-label="ניהול החנות">
-          {tabs.map(([key, label, Icon]) => (
-            <a
-              key={key}
-              href={`#/admin/${key}`}
-              className={section === key ? "selected" : ""}
-              aria-current={section === key ? "page" : undefined}
+          {tabGroups.map((group) => (
+            <div
+              key={group.name || "main"}
+              className="admin-nav-group"
+              role="group"
+              aria-label={group.name || undefined}
             >
-              <Icon size={20} />
-              {label}
-            </a>
+              {group.name && (
+                <span className="admin-nav-label" aria-hidden="true">
+                  {group.name}
+                </span>
+              )}
+              {group.items.map(([key, label, Icon]) => (
+                <a
+                  key={key}
+                  href={`#/admin/${key}`}
+                  className={section === key ? "selected" : ""}
+                  aria-current={section === key ? "page" : undefined}
+                >
+                  <Icon
+                    size={20}
+                    weight={section === key ? "fill" : "regular"}
+                    aria-hidden="true"
+                  />
+                  <span>{label}</span>
+                </a>
+              ))}
+            </div>
           ))}
         </nav>
         <a className="admin-store-link" href="#/">
-          תצוגת החנות
+          <span>תצוגת החנות</span>
+          <ArrowSquareOut size={16} aria-hidden="true" />
         </a>
       </aside>
       <div
@@ -623,6 +695,127 @@ export function Admin({ route }) {
                               שמירת מותגים
                             </button>
                           </form>
+                          <h2>קטגוריות פריטים</h2>
+                          <p>
+                            קטגוריות מוצגות בעמוד כל מותג רק כשיש בהן פריט פעיל
+                            ובמלאי. לא ניתן להסיר קטגוריה שיש בה פריטים.
+                          </p>
+                          <form
+                            className="admin-item-types"
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              saveSetting("store", { ...store, itemTypes });
+                            }}
+                          >
+                            {itemTypes.map((t, i) => (
+                              <div className="admin-form-grid" key={t.key}>
+                                <label>
+                                  שם בעברית
+                                  <input
+                                    value={t.he}
+                                    maxLength={40}
+                                    onChange={(e) =>
+                                      setStore({
+                                        ...store,
+                                        itemTypes: itemTypes.map((x, j) =>
+                                          j === i
+                                            ? { ...x, he: e.target.value }
+                                            : x,
+                                        ),
+                                      })
+                                    }
+                                  />
+                                </label>
+                                <label>
+                                  שם באנגלית
+                                  <input
+                                    value={t.en}
+                                    maxLength={40}
+                                    dir="ltr"
+                                    onChange={(e) =>
+                                      setStore({
+                                        ...store,
+                                        itemTypes: itemTypes.map((x, j) =>
+                                          j === i
+                                            ? { ...x, en: e.target.value }
+                                            : x,
+                                        ),
+                                      })
+                                    }
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  disabled={busy || itemTypes.length < 2}
+                                  aria-label={`הסרת הקטגוריה ${t.he}`}
+                                  onClick={() => {
+                                    const next = itemTypes.filter(
+                                      (_, j) => j !== i,
+                                    );
+                                    setStore({ ...store, itemTypes: next });
+                                    saveSetting("store", {
+                                      ...store,
+                                      itemTypes: next,
+                                    });
+                                  }}
+                                >
+                                  הסרה
+                                </button>
+                              </div>
+                            ))}
+                            <button className="admin-primary" disabled={busy}>
+                              שמירת קטגוריות
+                            </button>
+                          </form>
+                          <form
+                            className="admin-item-types-add"
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              if (!newType.he.trim()) return;
+                              const next = [
+                                ...itemTypes,
+                                {
+                                  key: itemTypeKey(
+                                    newType.en,
+                                    itemTypes.map((x) => x.key),
+                                  ),
+                                  he: newType.he.trim(),
+                                  en: newType.en.trim() || newType.he.trim(),
+                                },
+                              ];
+                              setStore({ ...store, itemTypes: next });
+                              setNewType({ he: "", en: "" });
+                              saveSetting("store", {
+                                ...store,
+                                itemTypes: next,
+                              });
+                            }}
+                          >
+                            <label>
+                              קטגוריה חדשה - בעברית
+                              <input
+                                value={newType.he}
+                                maxLength={40}
+                                onChange={(e) =>
+                                  setNewType({ ...newType, he: e.target.value })
+                                }
+                              />
+                            </label>
+                            <label>
+                              באנגלית
+                              <input
+                                value={newType.en}
+                                maxLength={40}
+                                dir="ltr"
+                                onChange={(e) =>
+                                  setNewType({ ...newType, en: e.target.value })
+                                }
+                              />
+                            </label>
+                            <button className="admin-primary" disabled={busy}>
+                              הוספת קטגוריה
+                            </button>
+                          </form>
                         </section>
                       )}
                       {section === "orders" && (
@@ -652,7 +845,14 @@ export function Admin({ route }) {
                                       <td>{o.id}</td>
                                       <td>{o.customer?.name}</td>
                                       <td>{money(o.total || 0)}</td>
-                                      <td>{o.status}</td>
+                                      <td>
+                                        <span
+                                          className="admin-badge"
+                                          data-status={o.status}
+                                        >
+                                          {o.status}
+                                        </span>
+                                      </td>
                                       <td>
                                         <button onClick={() => setOrder(o)}>
                                           פתיחה
@@ -1044,13 +1244,7 @@ export function Admin({ route }) {
                 >
                   {[
                     ["", "לפי סוג הפריט הקיים"],
-                    ["shirts", "חולצות"],
-                    ["trousers", "מכנסיים"],
-                    ["knitwear", "סריגים"],
-                    ["jackets", "ז׳קטים"],
-                    ["shoes", "נעליים"],
-                    ["accessories", "אקססוריז"],
-                    ["clothing", "בגדים נוספים"],
+                    ...itemTypes.map((t) => [t.key, t.he]),
                   ].map(([v, label]) => (
                     <option key={v} value={v}>
                       {label}
@@ -1113,15 +1307,39 @@ export function Admin({ route }) {
                     disabled={busy}
                     onChange={(e) => {
                       const file = e.target.files?.[0];
-                      if (file)
-                        action(async () => {
-                          const saved = await adminApi("media", {
-                            method: "POST",
-                            headers: { "content-type": file.type },
-                            body: file,
-                          });
-                          setEdit((p) => ({ ...p, imageUrl: saved.imageUrl }));
-                        }, "התמונה הועלתה. שמרו את המוצר כדי לשייך אותה.");
+                      if (file) {
+                        let webpError = "",
+                          webpCount = 0;
+                        action(
+                          async () => {
+                            const saved = await adminApi("media", {
+                              method: "POST",
+                              headers: { "content-type": file.type },
+                              body: file,
+                            });
+                            // The original is stored as before; WebP variants are an addition and never block the upload.
+                            const { imageSet, error } = await uploadVariants(
+                              file,
+                              saved.imageUrl,
+                              adminApi,
+                            );
+                            webpError = error || "";
+                            webpCount = Object.keys(imageSet || {}).length;
+                            setEdit((p) => {
+                              const { imageSet: _old, ...rest } = p;
+                              return {
+                                ...rest,
+                                imageUrl: saved.imageUrl,
+                                ...(imageSet ? { imageSet } : {}),
+                              };
+                            });
+                          },
+                          () =>
+                            webpError
+                              ? `התמונה הועלתה (מקור בלבד). המרה ל-WebP נכשלה (פרט טכני: ${webpError}). האתר יציג את המקור. שמרו את המוצר כדי לשייך אותה.`
+                              : `התמונה הועלתה עם ${webpCount} גרסאות WebP. שמרו את המוצר כדי לשייך אותה.`,
+                        );
+                      }
                     }}
                   />
                 </label>

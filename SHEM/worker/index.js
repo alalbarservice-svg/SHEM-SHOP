@@ -1,4 +1,20 @@
 import { api } from "./api.js";
+// Browser cache policy for static files. Code files that Vite names with a content hash never change under the same
+// name, so they are cached for a year; fixed-name images get a day plus background refresh; HTML stays revalidated.
+const HASHED_CODE = /^\/(assets|admin-private)\/[\w.-]+-[A-Za-z0-9_-]{8}\.(js|css|wasm|woff2?)$/;
+const STATIC_IMAGE = /^\/assets\/[\w./-]+\.(png|jpe?g|webp|avif|svg|gif|ico)$/;
+function cachePolicy(pathname, method, response) {
+  if (response.status !== 200 || !["GET", "HEAD"].includes(method)) return response;
+  const value = HASHED_CODE.test(pathname)
+    ? "public, max-age=31536000, immutable"
+    : STATIC_IMAGE.test(pathname)
+      ? "public, max-age=86400, stale-while-revalidate=604800"
+      : null;
+  if (!value) return response;
+  const headers = new Headers(response.headers);
+  headers.set("cache-control", value);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -16,7 +32,10 @@ export default {
         headers: {
           "content-type":
             object.httpMetadata?.contentType || "application/octet-stream",
-          "cache-control": "public,max-age=86400",
+          // WebP variants have unique, never-rewritten names (products/<uuid>-<w>.webp).
+          "cache-control": /^products\/[a-zA-Z0-9-]+-\d{2,4}\.webp$/.test(key)
+            ? "public,max-age=31536000,immutable"
+            : "public,max-age=86400",
           "x-content-type-options": "nosniff",
         },
       });
@@ -29,7 +48,7 @@ export default {
       !acceptsHtml ||
       !["GET", "HEAD"].includes(request.method)
     ) {
-      return response;
+      return cachePolicy(url.pathname, request.method, response);
     }
 
     const indexUrl = new URL(request.url);

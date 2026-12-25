@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { InventoryFilters } from "./InventoryFilters";
+import { FilterBar } from "./FilterBar";
 import { matchesAvailability, matchesSearch } from "../experience";
 import { brandLogoAssets } from "../brand-logo-assets";
 import { logoRatios } from "../logo-ratios";
@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight } from "@phosphor-icons/react";
 import {
   designers as allDesigners,
   designerProducts,
+  defaultProductTypes,
   visibleProductTypes,
   productType,
 } from "../designers";
@@ -19,10 +20,21 @@ export function DesignerLogo({
 }) {
   if (!designer) return null;
   const ratio = logoRatios[designer.slug] || 3;
+  const src = brandLogoAssets[`${designer.slug}-${tone}`];
+  const classes = `designer-logo designer-logo--${tone} ${className} logo-${designer.slug}`;
+  if (tone === "white")
+    return (
+      <span
+        role="img"
+        aria-label={designer.name}
+        className={classes}
+        style={{ "--r": ratio, "--m": `url("${src}")` }}
+      />
+    );
   return (
     <img
-      className={`designer-logo designer-logo--${tone} ${className} logo-${designer.slug}`}
-      src={brandLogoAssets[`${designer.slug}-${tone}`]}
+      className={classes}
+      src={src}
       alt={designer.name}
       style={{ "--r": ratio }}
       width={Math.round(ratio * 100)}
@@ -37,11 +49,12 @@ export function DesignerChoices({
   onChoose,
   selected,
   className = "",
+  list,
   designers = allDesigners,
 }) {
   return (
     <div className={`designer-choices ${className}`}>
-      {designers.map((d) => (
+      {(list ?? designers).map((d) => (
         <button
           key={d.slug}
           type="button"
@@ -60,11 +73,14 @@ export function DesignerRails({
   card,
   he,
   designers = allDesigners,
+  gate = false,
 }) {
   return (
     <div className="designer-collections">
       {designers.map((d) => {
-        const items = designerProducts(products, d);
+        const items = designerProducts(products, d, gate);
+        // A brand without a piece in stock shows no strip, in every mode.
+        if (!items.length) return null;
         return (
           <section
             className="selection designer-collection"
@@ -83,30 +99,23 @@ export function DesignerRails({
               </h2>
               <span className="designer-meta" dir="ltr">
                 THE COLLECTION
-                {items.length ? ` · ${items.length} ${items.length === 1 ? "PIECE" : "PIECES"}` : ""}
+                {` · ${items.length} ${items.length === 1 ? "PIECE" : "PIECES"}`}
               </span>
             </div>
-            {items.length ? (
-              <>
-                <ProductRail he={he} label={d.name}>
-                  {items.map(card)}
-                </ProductRail>
-                <div className="designer-cta-row">
-                  <a className="button luxe" href={`#/brand/${d.slug}`}>
-                    {he ? `לקולקציית ${d.name}` : `Explore ${d.name}`}
-                    <ArrowRight size={19} />
-                  </a>
-                </div>
-              </>
-            ) : (
-              <div className="designer-empty">
-                <p>
-                  {he
-                    ? "הקולקציה תתעדכן בקרוב"
-                    : "The collection will be updated soon"}
-                </p>
+            <>
+              <ProductRail
+                he={he}
+                label={he ? `פריטי ${d.name}` : `${d.name} pieces`}
+              >
+                {items.map(card)}
+              </ProductRail>
+              <div className="designer-cta-row">
+                <a className="button luxe" href={`#/brand/${d.slug}`}>
+                  {he ? `לקולקציית ${d.name}` : `Explore ${d.name}`}
+                  <ArrowRight size={19} />
+                </a>
               </div>
-            )}
+            </>
           </section>
         );
       })}
@@ -120,22 +129,37 @@ export function DesignerPage({
   he,
   designers = allDesigners,
   gate = true,
+  itemTypes = defaultProductTypes,
+  initialType = "",
+  onAllBrands = () => {
+    location.hash = "/shop";
+  },
 }) {
-  const [type, setType] = useState(""),
+  const [type, setType] = useState(initialType),
     [sort, setSort] = useState("featured");
-  const groups = visibleProductTypes(products, designer, gate);
+  const groups = visibleProductTypes(products, designer, gate, itemTypes);
   const groupKeys = new Set(groups.map(([key]) => key));
-  const all = designerProducts(products, designer).filter((p) =>
-    groupKeys.has(productType(p)),
-  );
+  const all = designerProducts(products, designer, gate).filter((p) => {
+    const k = productType(p, itemTypes);
+    return !k || groupKeys.has(k);
+  });
+  const hasOther = all.some((p) => !productType(p, itemTypes));
+  const allGroups = hasOther ? [...groups, ["", "אחר", "Other"]] : groups;
   const [query, setQuery] = useState(""),
     [size, setSize] = useState(""),
     [color, setColor] = useState(""),
     [onlyStock, setOnlyStock] = useState(false);
+  const clear = () => {
+    setType("");
+    setQuery("");
+    setSize("");
+    setColor("");
+    setOnlyStock(false);
+  };
   const visible = all
     .filter(
       (p) =>
-        (!type || productType(p) === type) &&
+        (!type || productType(p, itemTypes) === type) &&
         matchesSearch(p, query) &&
         matchesAvailability(p, size, color, onlyStock),
     )
@@ -164,53 +188,49 @@ export function DesignerPage({
             SHEM / THE EDIT
           </span>
         </div>
-        <div className="designer-page-tools">
-          <div className="designer-page-intro">
-            <h2>{he ? "הקולקציה" : "The collection"}</h2>
-            <span>
-              {all.length} {he ? "פריטים" : "pieces"}
-            </span>
-          </div>
-          <nav
-            className="designer-types"
-            aria-label={he ? "סוגי פריטים" : "Product types"}
-          >
-            <button aria-pressed={!type} onClick={() => setType("")}>
-              {he ? "כל הפריטים" : "All pieces"}
-              <span>{all.length}</span>
-            </button>
-            {groups.map(([key, h, e]) => (
-              <button
-                key={key}
-                aria-pressed={type === key}
-                onClick={() => setType(key)}
-              >
-                {he ? h : e}
-                <span>{all.filter((p) => productType(p) === key).length}</span>
-              </button>
-            ))}
-          </nav>
-          <div className="designer-results">
-            <span>
-              {visible.length} {he ? "פריטים" : "pieces"}
-            </span>
-            <label>
-              {he ? "מיון" : "Sort"}
-              <select value={sort} onChange={(e) => setSort(e.target.value)}>
-                <option value="featured">{he ? "מומלצים" : "Featured"}</option>
-                <option value="low">
-                  {he ? "מחיר מהנמוך לגבוה" : "Price low to high"}
-                </option>
-                <option value="high">
-                  {he ? "מחיר מהגבוה לנמוך" : "Price high to low"}
-                </option>
-              </select>
-            </label>
-          </div>
+        <div className="catalogue-heading">
+          <h2>{he ? "הקולקציה" : "The collection"}</h2>
+          <span role="status">
+            {visible.length === 1
+              ? he
+                ? "פריט אחד"
+                : "1 piece"
+              : `${visible.length} ${he ? "פריטים" : "pieces"}`}
+          </span>
         </div>
-        <InventoryFilters
+        <FilterBar
           products={all}
           he={he}
+          brands={[
+            {
+              key: "",
+              label: he ? "כל המותגים" : "All brands",
+              pressed: false,
+              onPick: onAllBrands,
+            },
+            ...designers.map((d) => ({
+              key: d.slug,
+              label: d.name,
+              pressed: d.slug === designer.slug,
+              onPick: () => {
+                location.hash = `/brand/${d.slug}`;
+              },
+            })),
+          ]}
+          categories={[
+            {
+              key: "",
+              label: he ? "הכול" : "All",
+              pressed: !type,
+              onPick: () => setType(""),
+            },
+            ...groups.map(([key, h, e]) => ({
+              key,
+              label: he ? h : e,
+              pressed: type === key,
+              onPick: () => setType(type === key ? "" : key),
+            })),
+          ]}
           query={query}
           onQuery={setQuery}
           size={size}
@@ -219,13 +239,19 @@ export function DesignerPage({
           onColor={setColor}
           onlyStock={onlyStock}
           onStock={setOnlyStock}
+          sort={sort}
+          onSort={setSort}
+          count={visible.length}
+          onClear={clear}
         />
         {visible.length ? (
           <div className="designer-type-sections">
-            {groups
+            {allGroups
               .filter(([key]) => !type || key === type)
               .map(([key, h, e], index) => {
-                const items = visible.filter((p) => productType(p) === key);
+                const items = visible.filter(
+                  (p) => productType(p, itemTypes) === key,
+                );
                 return items.length ? (
                   <section key={key} className="designer-type-section">
                     <div className="designer-type-heading">
@@ -245,22 +271,18 @@ export function DesignerPage({
                 ) : null;
               })}
           </div>
-        ) : (
+        ) : all.length ? (
           <div className="empty designer-page-empty">
             <h2>
               {he
-                ? all.length
-                  ? "לא נמצאו פריטים בסינון שבחרתם"
-                  : "הקולקציה תתעדכן בקרוב"
-                : all.length
-                  ? "No pieces match your filters"
-                  : "The collection will be updated soon"}
+                ? "לא נמצאו פריטים בסינון שבחרתם"
+                : "No pieces match your filters"}
             </h2>
-            <a className="button dark" href="#/designers">
-              {he ? "למותגים נוספים" : "Explore other designers"}
-            </a>
+            <button className="button dark" onClick={clear}>
+              {he ? "ניקוי הסינון" : "Clear filters"}
+            </button>
           </div>
-        )}
+        ) : null}
         <nav
           className="designer-page-more"
           aria-label={he ? "מותגים נוספים" : "More designers"}

@@ -64,6 +64,16 @@ export const setting = async (db, key) => {
     .first();
   return r ? JSON.parse(r.value) : {};
 };
+// SHIMI has no Instagram and no WhatsApp: drop those keys (any letter case) from a stored operations value
+// before it is served. Non-objects pass through unchanged; the stored row is never modified.
+export const withoutContactKeys = (value) =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? Object.fromEntries(
+        Object.entries(value).filter(
+          ([k]) => !["instagram", "whatsapp"].includes(k.toLowerCase()),
+        ),
+      )
+    : value;
 const get = async (db, table, id) => {
   const r = await db
     .prepare(`SELECT data,updated_at FROM ${table} WHERE id=?`)
@@ -410,7 +420,7 @@ export async function confirmPayment(
           number: orderId,
           issuedAt: rev,
         },
-        recipient: env.ADMIN_CONTACT_EMAIL || "your.shem88@gmail.com",
+        recipient: env.ADMIN_CONTACT_EMAIL || "barlieon341@gmail.com",
         status: "pending",
         attempts: 0,
         createdAt: rev,
@@ -692,7 +702,10 @@ export async function management(request, env) {
     /^\/api\/admin\/manage\/settings\/(invoice|loyalty|home|operations|content|business)$/,
   );
   if (sm) {
-    if (method === "GET") return json(await setting(db, sm[1]));
+    if (method === "GET") {
+      const stored = await setting(db, sm[1]);
+      return json(sm[1] === "operations" ? withoutContactKeys(stored) : stored);
+    }
     if (method !== "PUT") fail("פעולה לא נתמכת.", 405);
     const d = await parse(request);
     let v = {};
@@ -792,13 +805,6 @@ export async function management(request, env) {
           fail("הגדרה תפעולית אינה תקינה.");
       }
       v.checkoutEnabled = d.checkoutEnabled === true;
-      v.instagram = str(d.instagram || "new.shem", 100);
-      v.whatsapp = str(d.whatsapp || "972529586766", 40);
-      if (
-        !/^[a-zA-Z0-9_.]{1,100}$/.test(v.instagram) ||
-        !/^[0-9]{8,15}$/.test(v.whatsapp)
-      )
-        fail("פרטי אינסטגרם או וואטסאפ אינם תקינים.");
       v.serviceAreas = str(d.serviceAreas, 1000);
     }
     if (key === "business") {

@@ -19,6 +19,7 @@ import { publicOperations, adminOperations } from "./operations.js";
 import {
   customerExperience,
   productPresentation,
+  cleanImageSet,
   shipmentEvent,
 } from "./customer-experience.js";
 const json = (data, status = 200) =>
@@ -76,12 +77,14 @@ async function handleApi(request, env) {
         return json({ error: "Origin rejected" }, 403);
       if (
         path !== "/api/admin/media" &&
+        path !== "/api/admin/media/variant" &&
         !request.headers.get("content-type")?.includes("application/json")
       )
         return json({ error: "JSON required" }, 415);
       if (
         Number(request.headers.get("content-length") || 0) > 1000000 &&
-        path !== "/api/admin/media"
+        path !== "/api/admin/media" &&
+        path !== "/api/admin/media/variant"
       )
         return json({ error: "Request too large" }, 413);
     }
@@ -359,6 +362,70 @@ async function handleApi(request, env) {
       await env.BUCKET.put(key, bytes, { httpMetadata: { contentType: type } });
       return json({ imageUrl: `/media/${key}` }, 201);
     }
+    // WebP variant of an already-uploaded original: products/<uuid>-<w>.webp. New files only, never overwritten.
+    if (path === "/api/admin/media/variant" && method === "POST") {
+      if (!env.BUCKET) return json({ error: "אחסון התמונות אינו זמין." }, 503);
+      const src = url.searchParams.get("src") || "",
+        width = Number(url.searchParams.get("w"));
+      const m = src.match(/^products\/([a-f0-9-]{36})\.(png|jpg|webp)$/);
+      if (!m) fail("מקור התמונה אינו תקין.");
+      if (!Number.isInteger(width) || width < 100 || width > 1086)
+        fail("רוחב הגרסה אינו תקין.");
+      if (request.headers.get("content-type") !== "image/webp")
+        fail("גרסה חייבת להיות WebP.");
+      const bytes = await request.arrayBuffer();
+      if (bytes.byteLength < 100 || bytes.byteLength > 1.5 * 1024 * 1024)
+        fail("גודל גרסת WebP אינו תקין.", 413);
+      const v = new Uint8Array(bytes);
+      if (
+        String.fromCharCode(...v.slice(0, 4)) !== "RIFF" ||
+        String.fromCharCode(...v.slice(8, 12)) !== "WEBP"
+      )
+        fail("תוכן הקובץ אינו WebP.");
+      if (!(await env.BUCKET.head(src))) fail("תמונת המקור לא נמצאה.", 404);
+      const key = `products/${m[1]}-${width}.webp`;
+      if (!(await env.BUCKET.head(key)))
+        await env.BUCKET.put(key, bytes, {
+          httpMetadata: { contentType: "image/webp" },
+        });
+      return json({ url: `/media/${key}`, width }, 201);
+    }
+    // Saves ONLY the WebP width lists (imageSet) of one product. updated_at is left unchanged on purpose: the catalogue order
+    // depends on it, and a bulk image conversion must not reshuffle the shop or invalidate an admin's open edit form.
+    const setMatch = path.match(/^\/api\/admin\/image-sets\/([\w-]{1,64})$/);
+    if (setMatch && method === "POST") {
+      const row = await env.DB.prepare("SELECT data FROM products WHERE id=?")
+        .bind(setMatch[1])
+        .first();
+      if (!row) fail("הרשומה לא נמצאה.", 404);
+      const product = JSON.parse(row.data);
+      if (product.archived) fail("יש לשחזר מוצר מהארכיון לפני עריכה.", 409);
+      const data = await body();
+      const added = [];
+      const apply = (target, field, widths, url, label) => {
+        const clean = widths === null ? null : cleanImageSet(widths, url);
+        if (widths !== null && !clean) fail(`רשימת רוחבים לא תקינה (${label}).`);
+        if (clean) target[field] = clean;
+        else delete target[field];
+        added.push(label);
+      };
+      if (data.primary !== undefined)
+        apply(product, "imageSet", data.primary, product.imageUrl, "imageSet");
+      for (const [i, widths] of Object.entries(data.images || {})) {
+        const image = (product.images || [])[Number(i)];
+        if (!image) fail("תמונה לא קיימת במוצר.");
+        apply(image, "imageSet", widths, image.url, `images[${i}].imageSet`);
+      }
+      await env.DB.prepare("UPDATE products SET data=? WHERE id=?")
+        .bind(JSON.stringify(product), setMatch[1])
+        .run();
+      return json({
+        id: setMatch[1],
+        updated: added,
+        imageSet: product.imageSet || null,
+        images: (product.images || []).map((im) => im.imageSet || null),
+      });
+    }
     const match = path.match(
       /^\/api\/admin\/(products|orders|promotions|members)(?:\/([^/]+))?$/,
     );
@@ -449,6 +516,8 @@ async function handleApi(request, env) {
         : [];
       if (new Set(sizes).size !== sizes.length) fail("יש להסיר מידות כפולות.");
       if (!sizes.length) fail("יש להזין לפחות מידה אחת.");
+      if (sizes.includes("One Size") && sizes.length > 1)
+        fail("מידת One Size אינה משתלבת עם מידות אחרות.");
       const imageUrl = str(data.imageUrl, 500);
       const image = str(data.image, 100);
       if (image && !/^[a-zA-Z0-9_-]+$/.test(image))
@@ -599,8 +668,29 @@ async function handleApi(request, env) {
         color: str(data.color, 50),
         image,
         imageUrl,
+        ...(cleanImageSet(data.imageSet, imageUrl) ||
+        (data.imageSet === undefined &&
+          previousProduct?.imageUrl === imageUrl &&
+          cleanImageSet(previousProduct.imageSet, imageUrl))
+          ? {
+              imageSet:
+                cleanImageSet(data.imageSet, imageUrl) ||
+                cleanImageSet(previousProduct.imageSet, imageUrl),
+            }
+          : {}),
         active: data.active !== false,
       };
+      // A stale admin form may omit the WebP width lists: keep the saved ones for images that did not change.
+      if (previousProduct && Array.isArray(record.images)) {
+        const saved = new Map(
+          (previousProduct.images || []).map((i) => [i.url, i.imageSet]),
+        );
+        record.images = record.images.map((im) => {
+          const keep =
+            im.imageSet === undefined && cleanImageSet(saved.get(im.url), im.url);
+          return keep ? { ...im, imageSet: keep } : im;
+        });
+      }
     } else if (table === "orders") {
       const status = data.status;
       if (

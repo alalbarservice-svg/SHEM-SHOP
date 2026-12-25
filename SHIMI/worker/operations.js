@@ -225,7 +225,7 @@ export async function adminOperations(request, env) {
         b.address &&
         b.phone
       ),
-      supportEmail: env.ADMIN_CONTACT_EMAIL || "your.shem88@gmail.com",
+      supportEmail: env.ADMIN_CONTACT_EMAIL || "barlieon341@gmail.com",
       checkedAt: new Date().toISOString(),
     });
   }

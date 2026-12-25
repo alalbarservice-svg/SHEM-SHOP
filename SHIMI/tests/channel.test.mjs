@@ -533,9 +533,7 @@ test("persisted demo catalogue stays separate and its prepared link synchronizes
     }
     const localFixture = readFileSync(
       new URL(
-        "./fixtures/demo-" +
-          (/shimi/i.test(process.cwd().split(/[\\/]/).pop()) ? "home" : "source") +
-          ".sql",
+        "./fixtures/demo-home.sql",
         import.meta.url,
       ),
       "utf8",

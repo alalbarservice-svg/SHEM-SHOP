@@ -1,6 +1,6 @@
 import { useState } from "react";
 export const SUPPORT_EMAIL = "your.shem88@gmail.com";
-export const WHATSAPP = "https://wa.me/972529586766";
+export const WHATSAPP = "https://wa.me/972507974021";
 const titles = {
   terms: "תנאי שימוש ורכישה",
   privacy: "מדיניות פרטיות",
@@ -46,8 +46,14 @@ export function PolicyPages({ page, business = {}, operations = {} }) {
         {SUPPORT_EMAIL}
       </a>
       . תמיכה טכנית בוואטסאפ:{" "}
-      <a href={WHATSAPP} target="_blank" rel="noopener noreferrer" dir="ltr">
-        052-9586766
+      <a
+        href={WHATSAPP}
+        target="_blank"
+        rel="noopener noreferrer"
+        dir="ltr"
+        style={{ whiteSpace: "nowrap" }}
+      >
+        050-7974021
       </a>{" "}
       (נפתח בחלון חדש).
     </p>
@@ -179,7 +185,7 @@ export function PolicyPages({ page, business = {}, operations = {} }) {
             </li>
             <li>
               משלוח מהיר: עד {operations.expressDays ?? 1} ימי עסקים,{" "}
-              {operations.expressPrice ?? 199}₪.
+              {operations.expressPrice ?? 199}₪ (תלוי אזור).
             </li>
           </ul>
           <p>

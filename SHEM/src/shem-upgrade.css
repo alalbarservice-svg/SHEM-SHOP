@@ -1,0 +1,1426 @@
+/* SHEM design upgrade, direction A (approved by Moshe 24.12.2026).
+   Loaded last. Everything is scoped to the customer area (:root.shem-luxe); the admin is not affected.
+   Phones and tablets: up to 899px. Desktop: from 900px. */
+:root.shem-luxe {
+  --a-ink: #0b0b0b;
+  --a-gold: #c9a96a;
+  --a-gold-ink: #8a6328;
+  --a-ivory: #f6f3ec;
+  --a-mute: #5f5a52;
+  --a-line: #e0cfa9;
+  --a-field: #8d8472;
+  --a-serif: "Frank Ruhl Libre", Arimo, serif;
+  --a-latin: Montserrat, Arial, sans-serif;
+  --a-head: 62px;
+  --a-pad: 16px;
+  scroll-padding-top: calc(var(--a-head) + 12px);
+}
+@media (min-width: 900px) {
+  :root.shem-luxe {
+    --a-head: 78px;
+    --a-pad: 48px;
+  }
+  :root.shem-luxe .only-phone {
+    display: none !important;
+  }
+}
+@media (max-width: 899px) {
+  :root.shem-luxe .only-desktop {
+    display: none !important;
+  }
+}
+
+/* ---------- Header ---------- */
+:root.shem-luxe .header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: var(--a-head);
+  min-height: 0;
+  padding: 0 10px;
+  grid-template-columns: 1fr auto 1fr;
+  border-bottom: 1px solid var(--a-gold);
+}
+:root.shem-luxe .logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+}
+:root.shem-luxe .logo .brand-monogram {
+  width: 22px;
+  height: 24px;
+  margin: 0;
+}
+:root.shem-luxe .logo .brand-name {
+  margin: 0;
+  padding-inline-start: 0.26em;
+  font:
+    400 17px/1 "Playfair Display",
+    Georgia,
+    serif;
+  letter-spacing: 0.26em;
+}
+:root.shem-luxe .logo .brand-tagline {
+  display: none;
+}
+:root.shem-luxe .header .mobile-menu {
+  justify-self: end;
+}
+:root.shem-luxe .header-tools {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  gap: 0;
+}
+:root.shem-luxe .header-tools .icon-button {
+  width: 44px;
+  min-width: 44px;
+}
+:root.shem-luxe .header .bag-count {
+  top: 1px;
+  right: 0;
+  display: block;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  font:
+    500 11px/18px Heebo,
+    Arial,
+    sans-serif;
+  text-align: center;
+}
+@media (min-width: 900px) {
+  :root.shem-luxe .header {
+    padding: 0 var(--a-pad);
+  }
+  :root.shem-luxe .logo .brand-monogram {
+    width: 28px;
+    height: 31px;
+  }
+  :root.shem-luxe .logo .brand-name {
+    font-size: 21px;
+  }
+  :root.shem-luxe .header-tools {
+    gap: 8px;
+  }
+}
+/* From 1024px the written menu is shown, so the side menu button is not needed. */
+@media (min-width: 1024px) {
+  :root.shem-luxe .header-tools .desktop-menu,
+  :root.shem-luxe .header-separator {
+    display: none;
+  }
+}
+:root.shem-luxe .desktop-nav {
+  flex-wrap: nowrap;
+}
+@media (min-width: 1200px) {
+  :root.shem-luxe .desktop-nav {
+    gap: 20px;
+  }
+  :root.shem-luxe .desktop-nav button {
+    font-size: 15px;
+  }
+}
+
+/* ---------- Shared pieces ---------- */
+:root.shem-luxe .pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 6px 12px;
+  border: 1px solid var(--a-gold);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--a-ink);
+  font-size: 15px;
+  line-height: 1.2;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+:root.shem-luxe .pill svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+:root.shem-luxe .pill.is-on,
+:root.shem-luxe .pill[aria-pressed="true"] {
+  background: #000;
+  color: #fff;
+}
+:root.shem-luxe .pill:disabled {
+  border-color: #cfc6b3;
+  color: #767067;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+@media (hover: hover) {
+  :root.shem-luxe .pill:not(.is-on, [aria-pressed="true"], :disabled):hover {
+    background: var(--a-ivory);
+  }
+}
+:root.shem-luxe .catalogue-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+:root.shem-luxe .catalogue-heading h1,
+:root.shem-luxe .catalogue-heading h2 {
+  margin: 0;
+  font: 400 30px/1.15 var(--a-serif);
+  letter-spacing: 0;
+}
+:root.shem-luxe .catalogue-heading > span {
+  flex: none;
+  color: var(--a-mute);
+  font-size: 15px;
+}
+@media (min-width: 900px) {
+  :root.shem-luxe .catalogue-heading h1,
+  :root.shem-luxe .catalogue-heading h2 {
+    font-size: 40px;
+  }
+}
+
+/* ---------- Size bar on the product photo: always inside the photo ---------- */
+:root.shem-luxe article.product-card .product-discover {
+  inset-inline: 8px;
+  bottom: 9px;
+  width: auto;
+  max-width: none;
+  height: 32px;
+  margin: 0;
+  padding: 0 14px;
+  justify-content: space-between;
+  background: rgba(24, 22, 20, 0.78);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+:root.shem-luxe article.product-card .product-discover > span {
+  display: contents;
+}
+:root.shem-luxe article.product-card .product-discover > span + span::before {
+  flex: 0 1 1px;
+  width: 1px;
+  margin-inline: 0;
+}
+:root.shem-luxe article.product-card .product-discover[data-long] {
+  padding-inline: 10px;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+:root.shem-luxe
+  article.product-card
+  .product-discover[data-long]
+  > span
+  + span::before {
+  margin-inline: 0;
+}
+@media (min-width: 900px) {
+  :root.shem-luxe .product-grid article.product-card .product-discover {
+    inset-inline: 16px;
+    height: 36px;
+    padding-inline: 26px;
+    font-size: 13px;
+  }
+  :root.shem-luxe
+    .product-grid
+    article.product-card
+    .product-discover[data-long] {
+    padding-inline: 14px;
+    font-size: 12px;
+  }
+}
+
+/* ---------- Home ---------- */
+:root.shem-luxe section.hero {
+  border-bottom: 0;
+}
+:root.shem-luxe section.hero::after,
+:root.shem-luxe section.hero .hero-eyebrow {
+  display: none;
+}
+@media (max-width: 899px) {
+  :root.shem-luxe section.hero {
+    display: block;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+  :root.shem-luxe section.hero::before {
+    display: none;
+  }
+  /* Only the upper photo of the two-part image: its split line is at 84% of the width. */
+  :root.shem-luxe section.hero .hero-carousel {
+    position: relative;
+    height: min(336px, 83vw);
+    aspect-ratio: auto;
+  }
+  :root.shem-luxe section.hero .hero-copy {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 12px;
+    padding: 20px var(--a-pad);
+    border-top: 1px solid var(--a-gold);
+    background: linear-gradient(150deg, #1a1713, #050505 60%);
+    direction: rtl;
+    text-align: start;
+  }
+  [dir="ltr"]:root.shem-luxe section.hero .hero-copy {
+    direction: ltr;
+  }
+  :root.shem-luxe section.hero h1 {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding-bottom: 4px;
+    font-size: 35px;
+    line-height: 1.02;
+    text-align: right;
+  }
+  [dir="ltr"]:root.shem-luxe section.hero h1 {
+    text-align: left;
+  }
+  :root.shem-luxe section.hero h1 span {
+    width: auto;
+  }
+  :root.shem-luxe section.hero .hero-copy p {
+    margin: 0;
+    color: #e8e4dc;
+    font-size: 16px;
+    direction: inherit;
+    text-align: start;
+  }
+  :root.shem-luxe section.hero .hero-copy .button.luxe {
+    width: auto;
+    min-width: 0;
+    min-height: 46px;
+    gap: 12px;
+    padding: 0 20px;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+}
+@media (min-width: 600px) and (max-width: 899px) {
+  :root.shem-luxe section.hero .hero-carousel {
+    height: 420px;
+  }
+}
+@media (min-width: 761px) and (max-width: 899px) {
+  :root.shem-luxe section.hero .hero-image {
+    object-position: 100% 0;
+  }
+}
+@media (min-width: 900px) {
+  :root.shem-luxe section.hero {
+    --hp: 31%;
+    height: 470px;
+    min-height: 0;
+    max-height: none;
+  }
+  [dir="rtl"]:root.shem-luxe section.hero .hero-copy {
+    direction: rtl;
+    text-align: right;
+  }
+  [dir="rtl"]:root.shem-luxe section.hero h1 {
+    text-align: right;
+  }
+  [dir="rtl"]:root.shem-luxe section.hero h1 span {
+    margin-left: auto;
+  }
+  [dir="rtl"]:root.shem-luxe section.hero .hero-copy p {
+    text-align: right;
+  }
+}
+:root.shem-luxe .home-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  border-block: 1px solid var(--a-gold);
+  background: #3a3021;
+}
+:root.shem-luxe .home-categories button {
+  flex: 1 1 calc(33.333% - 1px);
+  min-height: 50px;
+  padding: 6px 10px;
+  background: #000;
+  color: #f1e7d2;
+  font-size: 15.5px;
+}
+:root.shem-luxe .home-featured {
+  padding: 26px var(--a-pad) 30px;
+}
+:root.shem-luxe .home-featured-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+:root.shem-luxe .home-featured h2 {
+  margin: 0;
+  font: 400 25px/1.2 var(--a-serif);
+}
+:root.shem-luxe .home-featured .catalogue-skeleton {
+  margin-top: 0;
+}
+@media (min-width: 900px) {
+  :root.shem-luxe .home-categories button {
+    flex-basis: 0;
+    min-height: 56px;
+    font-size: 17px;
+  }
+  :root.shem-luxe .home-categories button:hover {
+    background: #15120d;
+  }
+  :root.shem-luxe .home-featured {
+    max-width: 1400px;
+    margin-inline: auto;
+    padding-block: 36px 48px;
+  }
+  :root.shem-luxe .home-featured h2 {
+    font-size: 32px;
+  }
+}
+
+/* ---------- Text links in the new language ---------- */
+:root.shem-luxe .text-button {
+  text-decoration-color: var(--a-gold);
+  text-underline-offset: 5px;
+}
+:root.shem-luxe .home-featured .text-button,
+:root.shem-luxe .pdp-info .text-button,
+:root.shem-luxe .cart-drawer .text-button {
+  padding-inline: 0;
+  font-size: 15px;
+}
+:root.shem-luxe .catalogue-heading .text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  font-size: 15px;
+  text-decoration: underline var(--a-gold);
+  text-underline-offset: 5px;
+}
+
+/* ---------- Shop, wishlist, collection, brand page ---------- */
+:root.shem-luxe .page.catalogue {
+  padding: 18px var(--a-pad) 40px;
+}
+:root.shem-luxe .shop-bar {
+  position: sticky;
+  top: var(--a-head);
+  z-index: 10;
+  margin: 0 calc(var(--a-pad) * -1) 16px;
+  padding: 12px var(--a-pad);
+  border-bottom: 1px solid var(--a-gold);
+  background: #fff;
+}
+:root.shem-luxe .shop-bar-row {
+  display: flex;
+  gap: 8px;
+}
+:root.shem-luxe .shop-bar-row > .pill {
+  flex: 1 1 0;
+  min-width: max-content;
+}
+:root.shem-luxe .shop-bar .pill {
+  white-space: nowrap;
+}
+:root.shem-luxe .catalogue-query {
+  margin: 0 0 14px;
+}
+:root.shem-luxe .catalogue .empty .product-grid {
+  text-align: start;
+}
+:root.shem-luxe .catalogue .empty h3 {
+  margin: 34px 0 16px;
+}
+:root.shem-luxe .catalogue-placeholder {
+  margin: 12px 0 28px;
+}
+:root.shem-luxe .ph-controls {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+:root.shem-luxe .ph-controls .ph-round {
+  display: block;
+  height: 46px;
+}
+:root.shem-luxe .ph-pills {
+  display: none;
+}
+@media (min-width: 900px) {
+  :root.shem-luxe .page.catalogue {
+    padding-top: 30px;
+  }
+  :root.shem-luxe .shop-bar {
+    margin-bottom: 28px;
+    padding-block: 14px;
+  }
+  :root.shem-luxe .shop-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  :root.shem-luxe .shop-bar-row > .pill {
+    flex: none;
+  }
+  :root.shem-luxe .shop-bar-brands {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  :root.shem-luxe .shop-bar .pill {
+    padding-inline: 20px;
+  }
+}
+:root.shem-luxe .designer-page-content {
+  padding: 18px var(--a-pad) 40px;
+}
+:root.shem-luxe .designer-page-topline {
+  display: none;
+}
+
+:root.shem-luxe .designer-type-section:first-child {
+  margin-top: 0;
+  padding-top: 0;
+}
+
+/* ---------- Bottom sheet (phones) and centred window (desktop) ---------- */
+:root.shem-luxe dialog.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 88vh;
+  max-height: 88dvh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-top: 1px solid var(--a-gold);
+  border-radius: 22px 22px 0 0;
+  background: #fff;
+  color: var(--a-ink);
+}
+:root.shem-luxe dialog.sheet::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+:root.shem-luxe .sheet-body {
+  padding: 0 var(--a-pad) calc(16px + env(safe-area-inset-bottom));
+}
+:root.shem-luxe .sheet-heading {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 62px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--a-gold);
+  background: #fff;
+}
+:root.shem-luxe .sheet-heading h2 {
+  margin: 0;
+  font: 400 24px/1 var(--a-serif);
+}
+:root.shem-luxe .sheet h3 {
+  margin: 18px 0 9px;
+  font:
+    500 16px/1.4 Heebo,
+    Arimo,
+    sans-serif;
+}
+:root.shem-luxe .sheet-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+:root.shem-luxe .sheet-options.is-single {
+  grid-template-columns: 1fr;
+}
+:root.shem-luxe .sheet-options.is-sizes {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+:root.shem-luxe .sheet-search {
+  display: block;
+  font-size: 15px;
+}
+:root.shem-luxe .sheet-search input {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 0 18px;
+  border: 1px solid var(--a-field);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 16px;
+}
+:root.shem-luxe .sheet-price {
+  display: block;
+  margin-top: 20px;
+}
+:root.shem-luxe .sheet-price input {
+  display: block;
+  width: 100%;
+  margin: 0;
+  accent-color: #000;
+}
+:root.shem-luxe .sheet-check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+:root.shem-luxe .sheet-check input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: #000;
+}
+:root.shem-luxe .sheet-actions {
+  position: sticky;
+  bottom: 0;
+  margin-top: 10px;
+  padding-top: 12px;
+  background: #fff;
+}
+:root.shem-luxe .sheet .text-button {
+  display: block;
+  margin: 6px auto 0;
+  font-size: 15px;
+}
+:root.shem-luxe .sheet .text-button:disabled {
+  color: #767067;
+  text-decoration: none;
+}
+@media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
+  :root.shem-luxe dialog.sheet[open] {
+    animation: shem-sheet-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes shem-sheet-in {
+    from {
+      transform: translateY(40px);
+      opacity: 0;
+    }
+  }
+}
+@media (min-width: 900px) {
+  :root.shem-luxe dialog.sheet {
+    inset: 0;
+    width: 560px;
+    height: fit-content;
+    margin: auto;
+    border: 1px solid var(--a-gold);
+    border-radius: 22px;
+  }
+  :root.shem-luxe .sheet-body {
+    padding-inline: 28px;
+  }
+}
+
+/* ---------- Product page ---------- */
+:root.shem-luxe .page.pdp {
+  padding: 0 var(--a-pad) 40px;
+}
+:root.shem-luxe .pdp .pdp-nav {
+  min-height: 52px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+:root.shem-luxe .pdp-layout {
+  display: block;
+}
+:root.shem-luxe .gallery-stage {
+  position: relative;
+  margin-inline: calc(var(--a-pad) * -1);
+}
+:root.shem-luxe .gallery-main {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  height: 372px;
+  border-radius: 0;
+  background: var(--a-ivory);
+}
+:root.shem-luxe .gallery-main .gallery-fill {
+  position: absolute;
+  inset: -40px;
+  padding: 0;
+  border-radius: 0;
+  background: 0 0 / 900% auto no-repeat;
+  filter: blur(22px);
+}
+:root.shem-luxe .gallery-main img {
+  position: relative;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: auto;
+  object-fit: contain;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 26px,
+    #000 calc(100% - 26px),
+    transparent
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 26px,
+    #000 calc(100% - 26px),
+    transparent
+  );
+}
+:root.shem-luxe .gallery-main .gallery-zoom-hint {
+  position: absolute;
+  inset-inline-end: 12px;
+  bottom: 10px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+}
+:root.shem-luxe .gallery-dots {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  display: flex;
+  gap: 7px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+:root.shem-luxe .gallery-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+  background: #2b2620;
+  opacity: 0.45;
+}
+:root.shem-luxe .gallery-dots i.on {
+  width: 22px;
+  opacity: 1;
+}
+:root.shem-luxe .gallery-stage .wish-pdp {
+  position: absolute;
+  top: 8px;
+  inset-inline-start: 10px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #2b2620;
+}
+:root.shem-luxe .gallery-thumbnails button {
+  width: 80px;
+  height: 80px;
+}
+:root.shem-luxe .gallery-thumbnails.is-single {
+  display: none;
+}
+:root.shem-luxe .pdp-info {
+  max-width: none;
+  margin: 0;
+  padding: 16px 0 0;
+}
+:root.shem-luxe .pdp-brand {
+  margin: 0;
+  color: var(--a-gold-ink);
+  font: 400 12px/1 var(--a-latin);
+  letter-spacing: 0.18em;
+  text-align: right;
+  text-transform: uppercase;
+}
+[dir="ltr"]:root.shem-luxe .pdp-brand {
+  text-align: left;
+}
+:root.shem-luxe .pdp-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 7px;
+}
+:root.shem-luxe .pdp-info h1 {
+  margin: 0;
+  font: 400 26px/1.2 var(--a-serif);
+}
+:root.shem-luxe .pdp-info .pdp-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 2px 8px;
+  flex: none;
+  margin: 0;
+  font-size: 20px;
+  white-space: nowrap;
+}
+:root.shem-luxe .pdp-info .previous-price {
+  margin: 0;
+  color: var(--a-mute);
+  font-size: 15px;
+}
+:root.shem-luxe .pdp-colour {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 14px 0 0;
+  font-size: 15px;
+}
+:root.shem-luxe .pdp-colour span {
+  width: 20px;
+  height: 20px;
+  border: 1px solid #a99a7c;
+  border-radius: 50%;
+}
+/* A colour without a saved shade shows its name only, never an empty circle. */
+:root.shem-luxe .pdp-colour span[style*="transparent"] {
+  display: none;
+}
+:root.shem-luxe .pdp-info .product-colors {
+  margin: 14px 0 0;
+}
+:root.shem-luxe .pdp-info .size-heading {
+  margin-top: 8px;
+  font-size: 16px;
+  font-weight: 500;
+}
+:root.shem-luxe .pdp-info .size-heading .text-button {
+  font-weight: 400;
+}
+:root.shem-luxe .pdp-info .sizes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 14px;
+}
+:root.shem-luxe .pdp-info .sizes button {
+  width: auto;
+  min-width: 0;
+  height: auto;
+  min-height: 50px;
+  padding: 0 6px;
+  border: 1px solid #a99a7c;
+  border-radius: 999px;
+  font: 500 15px/1 var(--a-latin);
+}
+:root.shem-luxe .pdp-info .sizes button.active {
+  border-color: var(--a-gold);
+}
+:root.shem-luxe .pdp-info .sizes.has-error button {
+  border-color: #a3271c;
+}
+:root.shem-luxe .pdp-info .error {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+:root.shem-luxe .pdp-info .add-row {
+  display: none;
+}
+:root.shem-luxe .pdp-info .pdp-text {
+  margin: 12px 0 0;
+  color: #39352e;
+  font-size: 15px;
+}
+:root.shem-luxe .pdp-info > details {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--a-line);
+  font-size: 15px;
+}
+:root.shem-luxe .pdp-info > details > summary {
+  min-height: 54px;
+  font-size: 16px;
+  font-weight: 500;
+}
+:root.shem-luxe .pdp-info > details > p {
+  margin: 0;
+  padding-bottom: 16px;
+  color: #39352e;
+}
+:root.shem-luxe .pdp-info .context-help {
+  margin: 0;
+  padding: 0 0 16px;
+  border: 0;
+  background: none;
+}
+:root.shem-luxe .pdp-info .context-help .eyebrow,
+:root.shem-luxe .pdp-info .context-help .context-help-title {
+  display: none;
+}
+:root.shem-luxe .related {
+  margin-top: 40px;
+}
+@media (max-width: 899px) {
+  :root.shem-luxe .gallery-thumbnails {
+    display: none;
+  }
+  :root.shem-luxe .gallery-main:hover img {
+    transform: none;
+  }
+  :root.shem-luxe .pdp-info .pdp-price:has(del) {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  :root.shem-luxe .pdp-mobile-buy {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 15;
+    display: block;
+    padding: 12px var(--a-pad) calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--a-gold);
+    background: #fff;
+    box-shadow: none;
+  }
+  :root.shem-luxe .pdp-mobile-buy .button {
+    width: 100%;
+    min-height: 52px;
+    margin: 0;
+  }
+  :root.shem-luxe body:has(.pdp-mobile-buy) footer {
+    padding-bottom: 110px;
+  }
+}
+@media (min-width: 900px) {
+  :root.shem-luxe .page.pdp {
+    max-width: 1400px;
+    margin-inline: auto;
+  }
+  :root.shem-luxe .pdp .pdp-nav {
+    min-height: 64px;
+  }
+  :root.shem-luxe .pdp-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: clamp(32px, 4.5vw, 64px);
+    align-items: start;
+  }
+  :root.shem-luxe .gallery-stage {
+    margin: 0;
+  }
+  :root.shem-luxe .gallery-main {
+    height: min(660px, calc(100vh - var(--a-head) - 84px));
+    min-height: 460px;
+  }
+  :root.shem-luxe .pdp-info {
+    position: sticky;
+    top: calc(var(--a-head) + 26px);
+    padding: 0;
+  }
+  :root.shem-luxe .pdp-title {
+    display: block;
+  }
+  :root.shem-luxe .pdp-info h1 {
+    font-size: 40px;
+  }
+  :root.shem-luxe .pdp-info .pdp-price {
+    justify-content: flex-start;
+    margin-top: 6px;
+    font-size: 23px;
+  }
+  :root.shem-luxe .pdp-info .sizes {
+    gap: 10px;
+  }
+  :root.shem-luxe .pdp-info .add-row {
+    position: static;
+    display: flex;
+    margin: 22px 0 10px;
+    padding: 0;
+    box-shadow: none;
+  }
+  :root.shem-luxe .pdp-mobile-buy {
+    display: none;
+  }
+}
+
+/* ---------- Bag ---------- */
+:root.shem-luxe .cart-drawer {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+:root.shem-luxe .cart-drawer .drawer-heading {
+  flex: none;
+  min-height: 62px;
+  margin: 0;
+  padding: 8px var(--a-pad);
+  border-bottom: 1px solid var(--a-gold);
+}
+:root.shem-luxe .cart-drawer .drawer-heading h2 {
+  font: 400 24px/1 var(--a-serif);
+}
+:root.shem-luxe .cart-added {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px var(--a-pad);
+  background: var(--a-ivory);
+  font-size: 15px;
+}
+:root.shem-luxe .cart-added svg {
+  width: 20px;
+  height: 20px;
+}
+:root.shem-luxe .cart-drawer .cart-items {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--a-pad);
+}
+:root.shem-luxe .cart-drawer .empty {
+  margin: auto;
+}
+:root.shem-luxe .cart-item {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr) auto;
+  gap: 14px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--a-line);
+}
+:root.shem-luxe .cart-item.is-missing {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+:root.shem-luxe .cart-item > img {
+  width: 86px;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: var(--a-ivory);
+}
+:root.shem-luxe .cart-item-info > a {
+  display: block;
+  font: 400 18px/1.3 var(--a-serif);
+}
+:root.shem-luxe .cart-item small {
+  margin: 2px 0 0;
+  color: var(--a-mute);
+  font-size: 14px;
+}
+:root.shem-luxe .cart-item .quantity {
+  display: inline-flex;
+  gap: 0;
+  margin-top: 8px;
+  border: 1px solid #a99a7c;
+  border-radius: 999px;
+}
+:root.shem-luxe .cart-item .quantity button {
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+}
+:root.shem-luxe .cart-item .quantity button:disabled {
+  opacity: 0.35;
+}
+:root.shem-luxe .cart-item .quantity span {
+  min-width: 20px;
+  text-align: center;
+}
+:root.shem-luxe .cart-item-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+:root.shem-luxe .cart-item-side b {
+  font-size: 16px;
+  white-space: nowrap;
+}
+:root.shem-luxe .cart-item-side .remove {
+  margin: 0;
+  padding-inline: 0;
+  font-size: 14.5px;
+}
+:root.shem-luxe .cart-summary {
+  margin: 0;
+  padding: 14px 0 0;
+}
+:root.shem-luxe .cart-drawer .cart-summary {
+  flex: none;
+  padding: 14px var(--a-pad) calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--a-gold);
+  background: #fff;
+}
+:root.shem-luxe .cart-subtotal {
+  font-size: 19px;
+}
+:root.shem-luxe .cart-subtotal span,
+:root.shem-luxe .cart-subtotal b {
+  font-weight: 500;
+}
+:root.shem-luxe .cart-line {
+  gap: 12px;
+  padding-top: 5px;
+  color: var(--a-mute);
+  font-size: 15px;
+}
+:root.shem-luxe .cart-summary .button {
+  min-height: 52px;
+  margin-top: 12px;
+}
+:root.shem-luxe .cart-summary > .text-button {
+  margin: 6px auto 0;
+  font-size: 16px;
+}
+@media (min-width: 900px) {
+  :root.shem-luxe .cart-drawer .drawer-heading,
+  :root.shem-luxe .cart-added,
+  :root.shem-luxe .cart-drawer .cart-items,
+  :root.shem-luxe .cart-drawer .cart-summary {
+    padding-inline: 28px;
+  }
+}
+
+/* ---------- Checkout ---------- */
+:root.shem-luxe .page.checkout {
+  max-width: 1400px;
+  margin-inline: auto;
+  padding: 18px var(--a-pad) 40px;
+}
+:root.shem-luxe .checkout-grid {
+  display: block;
+}
+:root.shem-luxe .checkout-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 18px 0 4px;
+  padding: 0;
+  border: 0;
+}
+:root.shem-luxe .checkout-steps li {
+  display: block;
+  padding: 0 0 9px;
+  border-bottom: 2px solid #ded3ba;
+  color: var(--a-mute);
+  font-size: 14px;
+}
+:root.shem-luxe .checkout-steps li.reached {
+  border-color: #000;
+  color: #000;
+  font-weight: 500;
+}
+:root.shem-luxe .checkout-steps span {
+  display: inline;
+  width: auto;
+  height: auto;
+  margin-inline-end: 5px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+}
+:root.shem-luxe .order-summary {
+  position: static;
+  margin: 12px calc(var(--a-pad) * -1) 0;
+  padding: 0 var(--a-pad);
+  border: 0;
+  border-block: 1px solid var(--a-gold);
+  background: var(--a-ivory);
+}
+:root.shem-luxe .order-summary details {
+  padding: 0;
+  border: 0;
+  font-size: 15px;
+}
+:root.shem-luxe .order-summary > details > summary {
+  min-height: 54px;
+  font-size: 16px;
+}
+:root.shem-luxe .order-summary > details > summary b {
+  margin-inline-start: auto;
+  font-size: 18px;
+  font-weight: 500;
+}
+:root.shem-luxe .order-summary h2 {
+  display: none;
+}
+:root.shem-luxe .order-summary .coupon-control {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border-block: 1px solid var(--a-line);
+}
+:root.shem-luxe .coupon-control summary {
+  min-height: 48px;
+}
+:root.shem-luxe .coupon-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding-bottom: 14px;
+}
+:root.shem-luxe .coupon-row label {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+}
+:root.shem-luxe .coupon-row input {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 5px;
+}
+:root.shem-luxe .coupon-row .button {
+  flex: none;
+  width: auto;
+  min-height: 48px;
+  margin: 0;
+  padding: 0 18px;
+}
+:root.shem-luxe .order-summary .order-line small,
+:root.shem-luxe .order-summary .muted {
+  color: var(--a-mute);
+}
+:root.shem-luxe .order-summary .summary-line {
+  padding: 5px 0;
+}
+:root.shem-luxe .order-summary .summary-line.total {
+  font-size: 19px;
+}
+:root.shem-luxe .checkout-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+:root.shem-luxe .checkout-group legend {
+  padding: 22px 0 10px;
+  font: 400 22px/1.2 var(--a-serif);
+}
+:root.shem-luxe .checkout-group .form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+:root.shem-luxe .checkout-group .form-grid label {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 15px;
+}
+:root.shem-luxe .checkout-group .form-grid label.field-apartment,
+:root.shem-luxe .checkout-group .form-grid label.field-postcode {
+  grid-column: auto;
+}
+:root.shem-luxe .checkout-group .form-grid input {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  margin-top: 5px;
+  padding: 0 14px;
+  border: 1px solid var(--a-field);
+  border-radius: 4px;
+  background: #fff;
+  font-size: 16px;
+}
+:root.shem-luxe .checkout-group .form-grid input[aria-invalid="true"] {
+  border-color: #a3271c;
+}
+:root.shem-luxe .checkout .shipping-option {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 66px;
+  margin: 0 0 10px;
+  padding: 14px;
+  border: 1px solid #a99a7c;
+  border-radius: 4px;
+}
+:root.shem-luxe .checkout .shipping-option:has(input:checked) {
+  border-color: #000;
+  box-shadow: inset 0 0 0 0.5px #000;
+  background: var(--a-ivory);
+}
+:root.shem-luxe .checkout .shipping-option input,
+:root.shem-luxe .checkout-terms input {
+  width: 22px;
+  min-width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  accent-color: #000;
+}
+:root.shem-luxe .checkout .shipping-option small {
+  color: var(--a-mute);
+  font-size: 14px;
+}
+:root.shem-luxe .checkout-policy {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  text-decoration: underline var(--a-gold);
+  text-underline-offset: 5px;
+}
+:root.shem-luxe .checkout .checkout-terms {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  margin: 8px 0 0;
+  font-size: 15.5px;
+}
+:root.shem-luxe .checkout-terms a {
+  display: inline-block;
+  padding-block: 10px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+:root.shem-luxe .checkout-submit {
+  position: sticky;
+  bottom: 0;
+  z-index: 9;
+  margin: 14px calc(var(--a-pad) * -1) 0;
+  padding: 12px var(--a-pad) calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--a-gold);
+  background: #fff;
+}
+:root.shem-luxe .checkout-submit .button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 52px;
+  margin: 0;
+}
+@media (min-width: 900px) {
+  :root.shem-luxe .page.checkout {
+    padding-top: 30px;
+  }
+  :root.shem-luxe .checkout-grid:not(.checkout-is-locked) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 72px;
+    align-items: start;
+  }
+  :root.shem-luxe .checkout-grid .checkout-form {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  :root.shem-luxe .checkout-grid .order-summary {
+    position: sticky;
+    top: calc(var(--a-head) + 26px);
+    grid-row: 1;
+    grid-column: 2;
+    margin: 18px 0 0;
+    padding: 26px;
+    border: 1px solid var(--a-gold);
+  }
+  :root.shem-luxe .order-summary > details > summary {
+    display: none;
+  }
+  :root.shem-luxe .order-summary h2 {
+    display: block;
+    margin: 0 0 10px;
+    font: 400 26px/1 var(--a-serif);
+  }
+  :root.shem-luxe .checkout-group .form-grid label.field-name,
+  :root.shem-luxe .checkout-group .form-grid label.field-phone {
+    grid-column: auto;
+  }
+  :root.shem-luxe .checkout-submit {
+    position: static;
+    margin-inline: 0;
+    padding-inline: 0;
+    border: 0;
+  }
+}
+
+/* The English menu labels are longer: tighter spacing so nothing leaves the header. */
+@media (min-width: 1024px) {
+  [dir="ltr"]:root.shem-luxe .desktop-nav {
+    gap: clamp(8px, 1vw, 16px);
+  }
+  [dir="ltr"]:root.shem-luxe .desktop-nav button {
+    font-size: clamp(11.5px, 0.95vw, 15px);
+  }
+}
+[dir="ltr"]:root.shem-luxe section.hero .hero-copy p {
+  direction: ltr;
+}
+
+:root.shem-luxe .checkout h2:focus {
+  outline: none;
+}
+
+/* ---------- Catalogue could not be loaded ---------- */
+:root.shem-luxe .catalogue-error {
+  padding: 34px 16px;
+  border: 1px solid var(--a-gold);
+  background: var(--a-ivory);
+  text-align: center;
+}
+:root.shem-luxe .page.catalogue .catalogue-error {
+  margin-top: 18px;
+}
+:root.shem-luxe .catalogue-error h2 {
+  margin: 0;
+  font: 400 25px/1.2 var(--a-serif);
+}
+:root.shem-luxe .catalogue-error p {
+  margin: 8px 0 18px;
+  color: var(--a-mute);
+}
+:root.shem-luxe .cart-drawer .catalogue-error {
+  margin: 24px var(--a-pad);
+}
+
+/* ---------- Help rows and delivery text ---------- */
+:root.shem-luxe .context-help summary,
+:root.shem-luxe .help-questions summary {
+  min-height: 48px;
+}
+:root.shem-luxe .context-help details,
+:root.shem-luxe .help-questions details {
+  padding: 0;
+}
+:root.shem-luxe .help-questions details[open] {
+  padding-bottom: 14px;
+}
+:root.shem-luxe .help-questions .text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+:root.shem-luxe .delivery-copy {
+  white-space: pre-line;
+}
+:root.shem-luxe .catalogue-retry {
+  margin-top: 18px;
+}

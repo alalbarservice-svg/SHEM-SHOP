@@ -12,17 +12,26 @@ const savedSession = () => {
 export function deliveryChoices(operations = {}) {
   const max = operations.standardDays ?? 7,
     min = Math.min(operations.standardMinDays ?? 5, max),
-    fast = operations.expressDays ?? 1;
+    fast = operations.expressDays ?? 1,
+    standardDays = `${min === max ? max : min + "-" + max} ימי עסקים`,
+    expressDays = fast === 1 ? "יום עסקים אחד" : fast + " ימי עסקים";
+  // [key, full label, price, title, days, note]: one source for every delivery text in the store.
   return [
     [
       "standard",
-      `שליח עד הבית - ${min === max ? max : min + "-" + max} ימי עסקים`,
+      `שליח עד הבית - ${standardDays}`,
       operations.standardPrice ?? 49,
+      "שליח עד הבית",
+      standardDays,
+      "",
     ],
     [
       "express",
-      `שליח עד הבית - ${fast === 1 ? "יום עסקים אחד" : fast + " ימי עסקים"}`,
+      `שליח עד הבית - ${expressDays} (תלוי אזור)`,
       operations.expressPrice ?? 199,
+      "משלוח מהיר",
+      expressDays,
+      "תלוי אזור",
     ],
   ];
 }
@@ -56,6 +65,25 @@ function CheckoutSteps({ stage }) {
     </ol>
   );
 }
+const fieldGroups = [
+  [
+    "פרטי קשר",
+    [
+      ["name", "שם מלא"],
+      ["phone", "טלפון"],
+      ["email", "אימייל"],
+    ],
+  ],
+  [
+    "כתובת למשלוח",
+    [
+      ["city", "עיר"],
+      ["street", "רחוב ומספר בית"],
+      ["apartment", "דירה / קומה"],
+      ["postcode", "מיקוד"],
+    ],
+  ],
+];
 export function HomeCheckout({
   cart,
   shipping,
@@ -66,6 +94,7 @@ export function HomeCheckout({
   operations,
   onLock = () => {},
   onReview = () => {},
+  payable,
 }) {
   const [session, setSession] = useState(savedSession),
     [fieldErrors, setFieldErrors] = useState({}),
@@ -84,6 +113,13 @@ export function HomeCheckout({
     termsAccepted: terms,
   });
   const reviewRequest = useRef(null);
+  const reviewHeading = useRef(null);
+  // The confirmation step is shorter than the form: bring its title into view, also for screen readers.
+  useEffect(() => {
+    if (!review) return;
+    window.scrollTo(0, 0);
+    reviewHeading.current?.focus({ preventScroll: true });
+  }, [review]);
   useEffect(() => {
     reviewRequest.current?.abort();
     setReview(null);
@@ -145,11 +181,15 @@ export function HomeCheckout({
       setFieldErrors(validation);
       if (Object.keys(validation).length) {
         setError("יש לתקן את הפרטים המסומנים לפני ההמשך.");
-        requestAnimationFrame(() =>
-          document
-            .querySelector('.checkout input[aria-invalid="true"]')
-            ?.focus(),
-        );
+        requestAnimationFrame(() => {
+          const field = document.querySelector(
+            '.checkout input[aria-invalid="true"]',
+          );
+          (field || document.querySelector(".checkout-terms"))?.scrollIntoView({
+            block: "center",
+          });
+          field?.focus({ preventScroll: true });
+        });
         experienceEvent("checkout_error", {
           route: "checkout",
           reason: "validation",
@@ -332,7 +372,9 @@ export function HomeCheckout({
     return (
       <form key="review-confirmation" onSubmit={submit}>
         <CheckoutSteps stage={1} />
-        <h2>אישור פרטי ההזמנה</h2>
+        <h2 ref={reviewHeading} tabIndex={-1}>
+          אישור פרטי ההזמנה
+        </h2>
         {review.verified && (
           <p role="status">
             הפריטים, הזמינות והסכום הסופי נבדקו. אפשר לעבור לתשלום.
@@ -393,12 +435,15 @@ export function HomeCheckout({
         </p>
         <p>לאחר אישור התשלום, חשבונית העסקה תהיה זמינה לצפייה ולהורדה באתר.</p>
         {error && <p role="alert">{error}</p>}
-        <button
-          className="button dark full"
-          disabled={busy || !operations.checkoutEnabled}
-        >
-          לתשלום מאובטח
-        </button>
+        <div className="checkout-submit">
+          <button
+            className="button dark full"
+            disabled={busy || !operations.checkoutEnabled}
+          >
+            <span>לתשלום מאובטח</span>
+            <span>{money(review.source.totalCents / 100)}</span>
+          </button>
+        </div>
         <button
           type="button"
           className="text-link"
@@ -415,91 +460,91 @@ export function HomeCheckout({
   return (
     <form key="customer-details" onSubmit={submit} noValidate>
       <CheckoutSteps stage={0} />
-      <h2>פרטי לקוח ומשלוח</h2>
-      <p>
-        אפשר לרכוש ללא פתיחת חשבון. אנא בדקו את פרטי הקשר והכתובת לפני ההמשך.
-      </p>
       {!operations.checkoutEnabled && (
         <p className="demo-note">
           הרכישה עדיין אינה פעילה. אפשר לבדוק סיכום הזמנה באמצעות פרטי בדיקה,
           ללא חיוב.
         </p>
       )}
-      <div className="form-grid">
-        {[
-          ["name", "שם מלא"],
-          ["email", "אימייל"],
-          ["phone", "טלפון"],
-          ["city", "עיר"],
-          ["street", "רחוב ומספר בית"],
-          ["apartment", "דירה / קומה"],
-          ["postcode", "מיקוד"],
-        ].map(([k, l]) => (
-          <label key={k}>
-            {l}
+      {fieldGroups.map(([title, fields]) => (
+        <fieldset className="checkout-group" key={title}>
+          <legend>{title}</legend>
+          <div className="form-grid">
+            {fields.map(([k, l]) => (
+              <label key={k} className={`field-${k}`}>
+                {l}
+                <input
+                  required={!["apartment", "postcode"].includes(k)}
+                  type={
+                    k === "email" ? "email" : k === "phone" ? "tel" : "text"
+                  }
+                  maxLength={k === "email" ? 254 : k === "street" ? 300 : 150}
+                  autoComplete={
+                    {
+                      name: "shipping name",
+                      email: "email",
+                      phone: "tel",
+                      city: "shipping address-level2",
+                      street: "shipping street-address",
+                      apartment: "shipping address-line2",
+                      postcode: "shipping postal-code",
+                    }[k]
+                  }
+                  inputMode={
+                    k === "phone"
+                      ? "tel"
+                      : k === "postcode"
+                        ? "numeric"
+                        : k === "email"
+                          ? "email"
+                          : "text"
+                  }
+                  aria-invalid={!!fieldErrors[k]}
+                  aria-describedby={
+                    fieldErrors[k] ? "checkout-error-" + k : undefined
+                  }
+                  value={customer[k] || ""}
+                  onChange={(e) => (
+                    setCustomer({ ...customer, [k]: e.target.value }),
+                    setFieldErrors({ ...fieldErrors, [k]: "" })
+                  )}
+                />
+                {fieldErrors[k] && (
+                  <small className="field-error" id={"checkout-error-" + k}>
+                    {fieldErrors[k]}
+                  </small>
+                )}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+      <fieldset className="checkout-group">
+        <legend>משלוח</legend>
+        {deliveryChoices(operations).map(([v, , p, title, days, note]) => (
+          <label className="shipping-option" key={v}>
             <input
-              required={!["apartment", "postcode"].includes(k)}
-              type={k === "email" ? "email" : k === "phone" ? "tel" : "text"}
-              maxLength={k === "email" ? 254 : k === "street" ? 300 : 150}
-              autoComplete={
-                {
-                  name: "shipping name",
-                  email: "email",
-                  phone: "tel",
-                  city: "shipping address-level2",
-                  street: "shipping street-address",
-                  apartment: "shipping address-line2",
-                  postcode: "shipping postal-code",
-                }[k]
-              }
-              inputMode={
-                k === "phone"
-                  ? "tel"
-                  : k === "postcode"
-                    ? "numeric"
-                    : k === "email"
-                      ? "email"
-                      : "text"
-              }
-              aria-invalid={!!fieldErrors[k]}
-              aria-describedby={
-                fieldErrors[k] ? "checkout-error-" + k : undefined
-              }
-              value={customer[k] || ""}
-              onChange={(e) => (
-                setCustomer({ ...customer, [k]: e.target.value }),
-                setFieldErrors({ ...fieldErrors, [k]: "" })
-              )}
+              name="delivery"
+              value={v}
+              type="radio"
+              checked={shipping === v}
+              onChange={() => onShipping(v)}
             />
-            {fieldErrors[k] && (
-              <small className="field-error" id={"checkout-error-" + k}>
-                {fieldErrors[k]}
+            <span>
+              {title}
+              <small>
+                {days}
+                {note && ` (${note})`}
               </small>
-            )}
+            </span>
+            <b>{money(p)}</b>
           </label>
         ))}
-      </div>
-      <h2>משלוח</h2>
-      {deliveryChoices(operations).map(([v, l, p]) => (
-        <label className="shipping-option" key={v}>
-          <input
-            name="delivery"
-            value={v}
-            type="radio"
-            checked={shipping === v}
-            onChange={() => onShipping(v)}
-          />
-          <span>
-            {l}
-            <small>ימי עסקים בהתאם למדיניות המשלוחים.</small>
-          </span>
-          <b>{money(p)}</b>
-        </label>
-      ))}
-      <a className="text-link" href="#/payments">
-        למדיניות המשלוחים המלאה
-      </a>
-      <label>
+        <a className="text-link checkout-policy" href="#/payments">
+          למדיניות המשלוחים המלאה
+        </a>
+      </fieldset>
+      <label className="checkout-terms">
         <input
           required
           name="terms"
@@ -507,8 +552,10 @@ export function HomeCheckout({
           checked={terms}
           onChange={(e) => setTerms(e.target.checked)}
         />
-        קראתי את <a href="#/terms">תנאי השימוש</a> ואת{" "}
-        <a href="#/privacy">הודעת הפרטיות</a>
+        <span>
+          קראתי את <a href="#/terms">תנאי השימוש</a> ואת{" "}
+          <a href="#/privacy">הודעת הפרטיות</a>
+        </span>
       </label>
       {fieldErrors.terms && (
         <p className="field-error" role="alert">
@@ -520,9 +567,15 @@ export function HomeCheckout({
           {error}
         </p>
       )}
-      <button className="button dark full" disabled={busy}>
-        {busy ? "מאמת את סיכום ההזמנה..." : "המשך לאישור פרטי ההזמנה"}
-      </button>
+      <div className="checkout-submit">
+        <button className="button dark full" disabled={busy}>
+          <span>{busy ? "מאמת את סיכום ההזמנה..." : "המשך לאישור ההזמנה"}</span>
+          {!busy && payable !== undefined && <span>{money(payable)}</span>}
+        </button>
+      </div>
+      <p className="muted">
+        אפשר לרכוש ללא פתיחת חשבון. הסכום יאומת לפני התשלום.
+      </p>
       <HelpCenter placement="checkout" />
     </form>
   );

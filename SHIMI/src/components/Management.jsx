@@ -1,5 +1,7 @@
-import { ChannelProduct, ChannelConsole } from "./ChannelManagement";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+// The channel-link UI is loaded on demand from /admin-private/ so it is never part of the public bundle.
+const ChannelProduct = lazy(() => import("./ChannelManagement").then((m) => ({ default: m.ChannelProduct })));
+const ChannelConsole = lazy(() => import("./ChannelManagement").then((m) => ({ default: m.ChannelConsole })));
 import { adminApi } from "../admin-api";
 import { exportCSV } from "./AdminOperations";
 import { money } from "../commerce";
@@ -259,8 +261,6 @@ const settingsDefinitions = {
       standardDays: 7,
       expressDays: 1,
       lowStockThreshold: 3,
-      instagram: "new.shem",
-      whatsapp: "972529586766",
       checkoutEnabled: false,
     },
     fields: [
@@ -270,8 +270,6 @@ const settingsDefinitions = {
       text("expressDays", "ימי עסקים למשלוח מהיר", "number"),
       text("lowStockThreshold", "סף התראת מלאי נמוך", "number"),
       text("serviceAreas", "אזורי שירות", "textarea"),
-      text("instagram", "שם משתמש באינסטגרם"),
-      text("whatsapp", "וואטסאפ בפורמט בינלאומי"),
       text("checkoutEnabled", "הפעלת רכישה לאחר חיבור ובדיקה", "checkbox"),
     ],
   },
@@ -1232,7 +1230,7 @@ export function Management({ section, onChange }) {
             />
             {section === "products" && (
               <>
-                <ChannelProduct product={editor} onChange={setLinkedProduct} />
+                <Suspense fallback={null}><ChannelProduct product={editor} onChange={setLinkedProduct} /></Suspense>
                 <label>
                   תמונת מוצר
                   <input
@@ -1869,7 +1867,7 @@ export function Management({ section, onChange }) {
           </section>
           {section === "integrations" && (
             <>
-              <ChannelConsole />
+              <Suspense fallback={null}><ChannelConsole /></Suspense>
               <SettingForm
                 kind="invoice"
                 onNotice={async (message) => {

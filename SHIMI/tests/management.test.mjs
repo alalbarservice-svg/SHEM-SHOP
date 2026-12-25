@@ -508,6 +508,79 @@ test("CRUD, archive, size/color stock, manual paid order, immutable invoice, sig
       expressDays: 1,
       lowStockThreshold: 3,
     });
+    // SHIMI has no Instagram and no WhatsApp: a save drops both, and /api/store never serves them,
+    // even when an older value is still stored (null-safe for a stored null too).
+    const shimiOps = {
+      standardPrice: 59,
+      expressPrice: 199,
+      standardDays: 7,
+      expressDays: 1,
+      lowStockThreshold: 3,
+    };
+    const savedOps = await (
+      await call("admin/manage/settings/operations", "PUT", {
+        ...shimiOps,
+        instagram: "new.shem",
+        whatsapp: "972529586766",
+      })
+    ).json();
+    assert.equal("instagram" in savedOps, false);
+    assert.equal("whatsapp" in savedOps, false);
+    const storedOps = await get("admin/manage/settings/operations");
+    assert.equal("instagram" in storedOps, false);
+    assert.equal("whatsapp" in storedOps, false);
+    assert.equal(storedOps.standardPrice, 59);
+    const putOperationsRaw = (value) =>
+      db
+        .prepare(
+          "INSERT INTO settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at",
+        )
+        .bind("operations", JSON.stringify(value), new Date().toISOString())
+        .run();
+    await putOperationsRaw({
+      ...shimiOps,
+      instagram: "new.shem",
+      whatsapp: "972529586766",
+    });
+    const legacyStore = await get("store");
+    assert.equal("instagram" in legacyStore.operations, false);
+    assert.equal("whatsapp" in legacyStore.operations, false);
+    assert.equal(legacyStore.operations.standardPrice, 59);
+    assert.doesNotMatch(
+      JSON.stringify(legacyStore),
+      /instagram|new\.shem|whatsapp|9586766/i,
+    );
+    // Admin GET never returns them either, for a legacy value or any key case; the DB row itself is kept.
+    const contactKey = /^(instagram|whatsapp)$/i;
+    const hasContactKey = (o) =>
+      Object.keys(o || {}).some((k) => contactKey.test(k));
+    const legacyAdminOps = await get("admin/manage/settings/operations");
+    assert.equal(hasContactKey(legacyAdminOps), false);
+    assert.equal(legacyAdminOps.standardPrice, 59);
+    assert.doesNotMatch(JSON.stringify(legacyAdminOps), /new\.shem|9586766/);
+    await putOperationsRaw({
+      ...shimiOps,
+      Instagram: "new.shem",
+      WHATSAPP: "972507974021",
+      WhatsApp: "972529586766",
+      instaGram: "new.shem",
+    });
+    const mixedAdminOps = await get("admin/manage/settings/operations");
+    const mixedStore = await get("store");
+    for (const ops of [mixedAdminOps, mixedStore.operations]) {
+      assert.equal(hasContactKey(ops), false);
+      assert.equal(ops.standardPrice, 59);
+      assert.doesNotMatch(JSON.stringify(ops), /new\.shem|9586766|507974021/);
+    }
+    const rawRow = await db
+      .prepare("SELECT value FROM settings WHERE key=?")
+      .bind("operations")
+      .first();
+    assert.match(rawRow.value, /"WHATSAPP":"972507974021"/);
+    await putOperationsRaw(null);
+    assert.equal(await get("admin/manage/settings/operations"), null);
+    assert.deepEqual((await get("store")).operations, {});
+    await call("admin/manage/settings/operations", "PUT", shimiOps);
     const quote = await (
       await call(
         "quote",
@@ -553,7 +626,7 @@ test("CRUD, archive, size/color stock, manual paid order, immutable invoice, sig
       assert.ok(
         captured.some(
           (m) =>
-            m.to[0] === "your.shem88@gmail.com" &&
+            m.to[0] === "barlieon341@gmail.com" &&
             m.subject.includes("הזמנה ששולמה"),
         ),
       );

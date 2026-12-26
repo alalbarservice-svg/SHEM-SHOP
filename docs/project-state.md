@@ -245,6 +245,6 @@ Built on staging: SHIMI-PAY/shimi-pay (session, PayPal create/capture, signed ca
 - build/themes-20261225 merged into master (bc935bd) after owner approval. Nothing was deployed.
 - Fresh local staging, no provider connected, mail sink on, support bot not installed. In-WordPress suites: 1154 passed, 0 failed. Order flows with a signed paid callback in place of a provider: customer 42/42, admin invoice 30/30, manual payment 30/30. Live two-store sync over signed HTTP: 18/18 (price, sale price, stock, last unit, unlink).
 - SHEM-DOK automatic issuing is OFF by default on a new install and must be switched on, otherwise a paid order gets no invoice.
-- Open: the invoice delivery terms show the express 199 without the "depends on area" note.
+- Closed 26.12.2026: the invoice terms now show express 199 "(תלוי אזור)".
 - Not run: real or sandbox payment, 3DS, support bot, the 48 linked items, a real server.
 - 26.12.2026, owner request: one round button shape everywhere. The thank-you invoice button (both stores) and the SHEM measurement consent buttons were square and are now round; thank-you links no longer run together. Themes rebuilt. Browser checks on staging 262/262. Not pushed, not deployed.

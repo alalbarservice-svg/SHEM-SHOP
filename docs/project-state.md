@@ -234,3 +234,9 @@ Built on staging: SHIMI-PAY/shimi-pay (session, PayPal create/capture, signed ca
 - design/upgrade-20261224 merged into master after owner approval. Previous master: ae5971f. Rollback: revert the merge commit with `git revert -m 1`.
 - WP-THEMES holds the build of 21.12 and does not include the design upgrade yet. Nothing was deployed.
 - Next: separate owner approvals for theme rebuild and for deploy.
+
+## Update 25.12.2026 (theme rebuild)
+- Owner approved the theme rebuild. Both themes regenerated with WP-THEMES/build-theme.sh from the merged source: SHEM 117 and SHIMI 15 public files byte-identical to the build output. Previous themes backed up outside the repo.
+- Fresh local staging (WordPress 7.1.3, WooCommerce 11.2.1), mail sink on, support bot not installed, Sentry off, fixture catalogue plus two purchasable test items per store. Browser checks on WordPress: 262 passed, 0 failed (Chromium and WebKit, 360/390/430/1440), totals calculated by the WordPress server.
+- Found and fixed: SHIMI previous price on the phone product page was below the contrast threshold (SHIMI/src/shimi.css).
+- Not run: WordPress plugin suites, order to payment, support bot, linked 48 items, admin beyond opening the overview and channel screens. Nothing was deployed.

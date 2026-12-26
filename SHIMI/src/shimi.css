@@ -1190,3 +1190,7 @@ del {
     flex-basis: 30%;
   }
 }
+/* The previous price is smaller on the product page now, so it needs the darker grey (WCAG AA) */
+.shimi-app .shimi-detail del {
+  color: var(--muted);
+}

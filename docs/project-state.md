@@ -248,3 +248,13 @@ Built on staging: SHIMI-PAY/shimi-pay (session, PayPal create/capture, signed ca
 - Closed 26.12.2026: the invoice terms now show express 199 "(תלוי אזור)".
 - Not run: real or sandbox payment, 3DS, support bot, the 48 linked items, a real server.
 - 26.12.2026, owner request: one round button shape everywhere. The thank-you invoice button (both stores) and the SHEM measurement consent buttons were square and are now round; thank-you links no longer run together. Themes rebuilt. Browser checks on staging 262/262. Not pushed, not deployed.
+
+## Update 26.12.2026 (design finish, branch design/finish-20261226)
+- The round-button work above was merged to master (3cf08d0). PayPal sandbox buttons were rendered in the real checkout; buyer approval was not run, paused by the owner until everything is connected.
+- PayPal and card buttons are round and centered. Customer errors in the checkout no longer name SHIMI: "הפריט אינו זמין כרגע לרכישה."
+- Both admins: round buttons, softer fields and panels, readable text contrast, Hebrew statuses and dates, spaced action buttons, tables shown as cards on phones.
+- SHEM storefront: product rows run right to left with matching arrows, collection arrows fixed, footer line punctuation fixed, neutral sign-in label. SHIMI: readable placeholder for an item without a photo.
+- Checked with the live SHEM catalogue (57 items, 129 images), read-only, served to the local WordPress storefront in the browser only. No page overflow, broken image, console error or automatic accessibility finding on 16 pages, phone and desktop.
+- Tests: browser suite 262/262; core 254/254; channel 61/61 per store, 98/98 and 39/39; customer order 41/42 (the one miss is a fixed stock number changed by earlier test orders); source tests SHEM 50/50, SHIMI 21/21; 74 admin screens and the edit forms with no automatic finding.
+- Open: 48 live SHEM items still have price 1 and demo text; the login page after "כניסה לחשבון" is the standard WordPress screen (login method is an owner decision); the privacy page still mentions a ChatGPT account.
+- Pushed to branch design/finish-20261226 on owner command. Not merged, not deployed.

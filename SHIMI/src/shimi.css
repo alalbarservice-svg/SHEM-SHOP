@@ -1194,3 +1194,10 @@ del {
 .shimi-app .shimi-detail del {
   color: var(--muted);
 }
+
+/* Design finish (2026-12-26): item without a photo - centered, readable brand name. */
+.pcard-img .product-placeholder,
+.product-placeholder {
+  display: flex;
+  color: #5c5c58;
+}

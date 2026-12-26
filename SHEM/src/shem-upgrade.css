@@ -1428,3 +1428,13 @@
   padding-inline: 18px;
   border-radius: 999px;
 }
+
+/* Design finish (2026-12-26): product rails follow the reading direction,
+   and digits in product names sit at full height. */
+.product-rail[dir="rtl"] {
+  direction: rtl;
+}
+:root.shem-luxe :is(h1, h2, h3),
+article.product-card :is(h2, h3, a) {
+  font-variant-numeric: lining-nums;
+}

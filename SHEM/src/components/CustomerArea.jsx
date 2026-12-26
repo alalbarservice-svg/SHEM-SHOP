@@ -484,7 +484,7 @@ export function CustomerArea({ operations = {} }) {
               className="button dark"
               href="/signin-with-chatgpt?return_to=%2F%23%2Faccount"
             >
-              כניסה עם ChatGPT
+              כניסה לחשבון
             </a>
           </section>
         )

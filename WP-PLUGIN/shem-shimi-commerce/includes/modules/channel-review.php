@@ -69,7 +69,7 @@ final class Scc_Channel_Review {
         $quote = self::quote(['items' => $data['items'], 'shipping' => $data['shipping'] ?? null, 'code' => $data['code'] ?? null]);
         $summary = self::from_quote($data, $quote);
         if (Scc_Channel::is_home()) return self::out(['source' => $summary, 'home' => null, 'verified' => false, 'quote' => $quote, 'checkedAt' => Scc_Channel::now()]);
-        if (Scc_Channel::secret() === '' || Scc_Channel::peer_url() === '') Scc_Channel::fail('חיבור לסיכום SHIMI טרם הוגדר.', 503);
+        if (Scc_Channel::secret() === '' || Scc_Channel::peer_url() === '') Scc_Channel::fail('לא ניתן להשלים את ההזמנה כרגע. אפשר לנסות שוב מאוחר יותר.', 503);
         $home = Scc_Channel::peer('/api/channel/review', ['protocol' => 'shem-review-v1', 'summary' => $summary]);
         if (Scc_Channel::json($home['summary'] ?? null) !== Scc_Channel::json($summary) || ($home['verified'] ?? null) !== true) Scc_Channel::fail('סיכומי ההזמנה אינם תואמים. לא ניתן להמשיך.', 409);
         $expires = (string) ((int) floor(microtime(true) * 1000) + 300000);
@@ -83,7 +83,7 @@ final class Scc_Channel_Review {
         if (($data['protocol'] ?? '') !== 'shem-review-v1' || !is_array($s) || ($s['currency'] ?? '') !== 'ILS' || !is_array($s['items'] ?? null) || !$s['items'] || count($s['items']) > 100) Scc_Channel::fail('סיכום הזמנה לא תקין.', 400);
         $ids = array_values(array_unique(array_map(fn($i) => (string) ($i['productId'] ?? ''), $s['items'])));
         $links = [];
-        foreach ($ids as $id) { $l = Scc_Channel_Links::find_by_source($id); if (!$l) Scc_Channel::fail('מוצר SHEM אינו מקושר ל-SHIMI.', 409); $links[$id] = $l; }
+        foreach ($ids as $id) { $l = Scc_Channel_Links::find_by_source($id); if (!$l) Scc_Channel::fail('הפריט אינו זמין כרגע לרכישה.', 409); $links[$id] = $l; }
         $sources = Scc_Channel::peer('/api/channel/sources', ['ids' => $ids])['products'] ?? [];
         $synced = []; $quantities = [];
         foreach ($s['items'] as $i) {
@@ -94,11 +94,11 @@ final class Scc_Channel_Review {
             $link = $links[$i['productId']];
             if (!isset($synced[$i['productId']])) {
                 $source = null; foreach ($sources as $x) if ($x['id'] === $i['productId']) $source = $x;
-                if (!$source) Scc_Channel::fail('מוצר מקור אינו זמין.', 409);
+                if (!$source) Scc_Channel::fail('הפריט אינו זמין כרגע לרכישה.', 409);
                 $synced[$i['productId']] = Scc_Channel_Links::sync($link, $source);
             }
             $p = $synced[$i['productId']]['product']; $source = $synced[$i['productId']]['source'];
-            if (!empty($p['archived']) || ($p['active'] ?? true) === false || ($source['active'] ?? true) === false) Scc_Channel::fail('מוצר מקושר אינו פעיל.', 409);
+            if (!empty($p['archived']) || ($p['active'] ?? true) === false || ($source['active'] ?? true) === false) Scc_Channel::fail('הפריט אינו זמין כרגע לרכישה.', 409);
             $vm = (array) ($link['variantMap'] ?? []); $v = null; $sv = null;
             if (!empty($i['variantId'])) {
                 foreach (($p['variants'] ?? []) as $x) if (($vm[$x['id']] ?? null) === $i['variantId']) $v = $x;
@@ -108,7 +108,7 @@ final class Scc_Channel_Review {
             if (($v['sku'] ?? $p['sku'] ?? null) !== ($i['sku'] ?? null) || self::cents($p['price']) !== ($i['priceCents'] ?? null) || ($i['lineCents'] ?? null) !== $i['priceCents'] * $i['qty']) Scc_Channel::fail('מחיר או מק״ט אינם תואמים.', 409);
             $available = $sv['stock'] ?? ($source['availability']['sizeStock'][$i['size']] ?? $source['availability']['stock']);
             $total = 0; foreach ($s['items'] as $x) if ($x['productId'] === $i['productId']) $total += $x['qty'];
-            if ($i['qty'] > $available || $total > $source['availability']['stock']) Scc_Channel::fail('אין מספיק מלאי במוצר המקושר.', 409);
+            if ($i['qty'] > $available || $total > $source['availability']['stock']) Scc_Channel::fail('אין מספיק מלאי לכמות שנבחרה.', 409);
         }
         $ok = true;
         foreach (['subtotalCents', 'discountCents', 'shippingCents', 'vatCents', 'netSubtotalCents', 'totalCents'] as $k) if (!is_int($s[$k] ?? null) || $s[$k] < 0) $ok = false;

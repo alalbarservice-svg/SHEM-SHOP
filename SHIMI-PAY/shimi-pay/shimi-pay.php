@@ -111,7 +111,7 @@ final class Shimi_Pay {
   $paid=in_array($rec['state'],['paid','callback_ok','callback_pending'],true);
   $pb=self::public_base(); $cfg=['api'=>$pb!==''?$pb.'/api':esc_url_raw(rest_url(self::NS)),'src'=>$pb!==''?'pay-frame':'shimi-pay','sid'=>$sid,'token'=>$tok,'parent'=>$fa,'cid'=>(self::pp_ready()?SHIMI_PAYPAL_CLIENT_ID:''),'paid'=>$paid,'nonce'=>$nonce,'sdk'=>(!$paid&&self::pp_ready())?'https://www.paypal.com/sdk/js?client-id='.rawurlencode(SHIMI_PAYPAL_CLIENT_ID).'&currency=ILS&intent=capture&components=buttons&locale=he_IL':''];
   echo '<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>תשלום מאובטח</title>';
-  echo '<style>body{font-family:Arial,Helvetica,sans-serif;margin:0;padding:16px;color:#111}h2{margin:.2em 0}.amt{font-size:1.3rem;font-weight:700;margin:.6em 0}.msg{margin:1em 0;padding:.8em;border-radius:6px}.ok{background:#e8f5e9}.err{background:#fdecea}</style></head><body>';
+  echo '<style>body{font-family:Arial,Helvetica,sans-serif;margin:0;padding:16px;color:#111}#btns{max-width:560px;margin:0 auto}h2{margin:.2em 0}.amt{font-size:1.3rem;font-weight:700;margin:.6em 0}.msg{margin:1em 0;padding:.8em;border-radius:12px}.ok{background:#e8f5e9}.err{background:#fdecea}</style></head><body>';
   echo '<h2>תשלום מאובטח</h2><p>פרטי האשראי אינם נשמרים במערכת.</p><div class="amt">סכום לתשלום: '.esc_html(number_format($rec['amountCents']/100,2)).' ₪</div><div id="btns"></div><div id="msg"></div>';
   echo '<script nonce="'.esc_attr($nonce).'">window.PF='.wp_json_encode($cfg,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT).';</script>';
   echo '<script nonce="'.esc_attr($nonce).'">'.self::page_js().'</script>';
@@ -126,6 +126,7 @@ function post(p,b){return fetch(C.api+p,{method:'POST',headers:{'content-type':'
 function done(){m('ok','התשלום בוצע. ממשיכים לאישור ההזמנה...');if(C.parent&&window.parent!==window){window.parent.postMessage({source:C.src,status:'completed',sid:C.sid},C.parent)}}
 window.pfInit=function(){if(typeof paypal==='undefined'){m('err','טעינת PayPal נכשלה.');return}
 paypal.Buttons({
+ style:{shape:'pill'},
  createOrder:function(){return post('/paypal/create',{sid:C.sid,token:C.token}).then(function(d){if(!d.id)throw new Error(d.message||'create failed');return d.id})},
  onApprove:function(d){return post('/paypal/capture',{sid:C.sid,token:C.token,paypalOrderId:d.orderID}).then(function(r){if(r.ok)done();else m('err','התשלום לא הושלם. לא בוצע חיוב או שהתשלום ממתין לאישור.')})},
  onCancel:function(){m('err','התשלום בוטל. לא בוצע חיוב.')},

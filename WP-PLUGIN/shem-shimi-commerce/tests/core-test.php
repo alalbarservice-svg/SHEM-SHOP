@@ -257,7 +257,7 @@ if ($ROLE === 'shem' && $gw) {
     $b2 = $body; $b2['termsAccepted'] = false; t_eq(t_call('POST', '/api/checkout-home', $b2)['json']['error'] ?? null, 'יש לאשר תנאי רכישה.', 'terms error text');
     $b3 = $body; unset($b3['customer']['phone']); t_eq(t_call('POST', '/api/checkout-home', $b3)['json']['error'] ?? null, 'נדרשים טלפון וכתובת משלוח.', 'phone/address required text');
     // link guard (SCC_CHANNEL_SECRET is set on staging): unlinked product refused
-    $nl = t_call('POST', '/api/checkout-home', $body); t_ok($nl['status'] === 409 && ($nl['json']['error'] ?? '') === 'המוצר אינו מקושר ל-SHIMI.', 'unlinked product refused 409', $nl['body']);
+    $nl = t_call('POST', '/api/checkout-home', $body); t_ok($nl['status'] === 409 && ($nl['json']['error'] ?? '') === 'הפריט אינו זמין כרגע לרכישה.', 'unlinked product refused 409', $nl['body']);
     t_doc_put('product_links', 't_core_knit', ['sourceId' => 't_core_knit', 'status' => 'connected', 'variantMap' => ['h-S' => 't_core_knit-S', 'h-M' => 't_core_knit-M']]);
     $before = (int) $wpdb->get_var("SELECT COUNT(*) FROM " . Scc_Channel_Stock::t('reservations'));
     $co = t_call('POST', '/api/checkout-home', $body);

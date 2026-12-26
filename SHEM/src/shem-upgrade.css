@@ -1424,3 +1424,7 @@
 :root.shem-luxe .catalogue-retry {
   margin-top: 18px;
 }
+:root.shem-luxe .measurement-choice button:not(.text-link) {
+  padding-inline: 18px;
+  border-radius: 999px;
+}

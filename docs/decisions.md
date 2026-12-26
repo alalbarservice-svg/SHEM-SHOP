@@ -158,3 +158,6 @@
 - A longer note about area and distance was tried and took three lines on a phone, so by the owner's rule the short "(תלוי אזור)" stays.
 - The same note was missing from the invoice delivery terms and the support bot text, and was added there. Store screens are unchanged.
 - An invoice text already saved in an installed store overrides the default and must be updated in the admin at go-live.
+
+## 26.12.2026 - Design finish
+- Owner approved completing the design: round PayPal buttons, a neutral customer message, both admin interfaces, a check with the real SHEM items, and a 360 pass with the improvements it finds. Purchase tests stay for the end. Push, merge and deploy were not approved.

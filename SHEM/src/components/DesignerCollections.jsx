@@ -112,7 +112,7 @@ export function DesignerRails({
               <div className="designer-cta-row">
                 <a className="button luxe" href={`#/brand/${d.slug}`}>
                   {he ? `לקולקציית ${d.name}` : `Explore ${d.name}`}
-                  <ArrowRight size={19} />
+                  {he ? <ArrowLeft size={19} /> : <ArrowRight size={19} />}
                 </a>
               </div>
             </>

@@ -432,7 +432,7 @@ export function Admin({ route }) {
                     className="admin-primary"
                     href="/signin-with-chatgpt?return_to=%2F%23%2Fadmin"
                   >
-                    כניסה עם ChatGPT
+                    כניסה לחשבון
                   </a>
                   <p>
                     כתובת המנהל המבוקשת:{" "}
@@ -875,7 +875,7 @@ export function Admin({ route }) {
                             </p>
                           ) : (
                             <div className="admin-table-wrap">
-                              <table>
+                              <table className="admin-cards">
                                 <thead>
                                   <tr>
                                     <th>שם</th>
@@ -895,9 +895,9 @@ export function Admin({ route }) {
                                     ).values(),
                                   ].map((c) => (
                                     <tr key={c.email}>
-                                      <td>{c.name}</td>
-                                      <td>{c.email}</td>
-                                      <td>{c.phone}</td>
+                                      <td data-label="שם">{c.name}</td>
+                                      <td data-label="אימייל">{c.email}</td>
+                                      <td data-label="טלפון">{c.phone}</td>
                                     </tr>
                                   ))}
                                 </tbody>

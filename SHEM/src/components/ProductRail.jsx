@@ -14,19 +14,20 @@ export function ProductRail({ children, label, compact = false, he = true }) {
       <div className="rail-controls">
         <button
           aria-label={`${label} - ${he ? "הקודם" : "previous"}`}
-          onClick={() => move(-1)}
+          onClick={() => move(he ? 1 : -1)}
         >
-          <ArrowLeft />
+          {he ? <ArrowRight /> : <ArrowLeft />}
         </button>
         <button
           aria-label={`${label} - ${he ? "הבא" : "next"}`}
-          onClick={() => move(1)}
+          onClick={() => move(he ? -1 : 1)}
         >
-          <ArrowRight />
+          {he ? <ArrowLeft /> : <ArrowRight />}
         </button>
       </div>
       <div
         className="product-rail"
+        dir={he ? "rtl" : "ltr"}
         ref={ref}
         tabIndex={0}
         role="region"

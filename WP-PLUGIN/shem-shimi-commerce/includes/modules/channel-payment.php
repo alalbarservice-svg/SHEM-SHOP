@@ -51,9 +51,9 @@ final class Scc_Channel_Payment {
         if (!$okCb) Scc_Channel::fail('כתובת אישור אינה מאושרת.');
         foreach ($d['items'] as $i) {
             $link = Scc_Channel_Links::find_by_source((string) $i['productId']);
-            if (!$link) Scc_Channel::fail('מוצר SHEM אינו מקושר ל-SHIMI.');
+            if (!$link) Scc_Channel::fail('הפריט אינו זמין כרגע לרכישה.');
             $p = Scc_Channel_Links::sync($link)['product']; $tv = null;
-            if (!empty($i['variantId'])) { foreach (($p['variants'] ?? []) as $v) if ((((array) $link['variantMap'])[$v['id']] ?? null) === $i['variantId']) $tv = $v; if (!$tv) Scc_Channel::fail('גרסה אינה מקושרת.'); }
+            if (!empty($i['variantId'])) { foreach (($p['variants'] ?? []) as $v) if ((((array) $link['variantMap'])[$v['id']] ?? null) === $i['variantId']) $tv = $v; if (!$tv) Scc_Channel::fail('המידה או הצבע שנבחרו אינם זמינים כרגע.'); }
             if (($tv['sku'] ?? $p['sku'] ?? null) !== ($i['sku'] ?? null) || (int) floor($p['price'] * 100 + 0.5) !== ($i['priceCents'] ?? null)) Scc_Channel::fail('מחיר או מק״ט אינם תואמים.');
         }
         $id = 'shem:' . $d['orderId']; $old = self::sess($id); $hash = Scc_Channel::sign(Scc_Channel::secret(), Scc_Channel::json($d));
@@ -151,7 +151,7 @@ final class Scc_Channel_Payment {
         if (!$s || !hash_equals((string) ($s['token'] ?? ''), (string) ($r->query['token'] ?? ''))) return Scc_Response::error('Not found', 404);
         $esc = fn($x) => htmlspecialchars((string) $x, ENT_QUOTES, 'UTF-8');
         $url = (string) ($s['checkoutUrl'] ?? '');
-        $html = '<!doctype html><html lang="he" dir="rtl"><meta name="viewport" content="width=device-width"><title>תשלום SHIMI</title><style>body{font-family:Arial;margin:24px}iframe{width:100%;height:580px;border:0}</style><h2>תשלום מאובטח</h2><p>העסק הגובה: '
+        $html = '<!doctype html><html lang="he" dir="rtl"><meta name="viewport" content="width=device-width"><title>תשלום מאובטח</title><style>body{font-family:Arial;margin:24px}iframe{width:100%;height:580px;border:0}</style><h2>תשלום מאובטח</h2><p>העסק הגובה: '
             . $esc(self::gateway()['collectorName'] ?? '') . '</p><p>הסכום לתשלום: ' . number_format($s['amountCents'] / 100, 2, '.', '') . ' ₪</p>'
             . ($url !== '' ? '<iframe title="תשלום אצל ספק הסליקה" src="' . $esc($url) . '" sandbox="allow-scripts allow-forms allow-same-origin allow-popups"></iframe>' : '<p>ספק סליקה טרם חובר. לא בוצע חיוב.</p>') . '</html>';
         return Scc_Response::raw($html, 'text/html;charset=utf-8', 200, ['referrer-policy' => 'no-referrer',

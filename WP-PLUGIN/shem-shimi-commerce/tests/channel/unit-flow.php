@@ -163,11 +163,11 @@ $bad = $sum; $bad['items'][0]['sku'] = 'WRONG'; eq('altered SKU', $acc($bad), [4
 $bad = $sum; $bad['items'][0]['qty'] = 6; $bad['items'][0]['lineCents'] = 60000; eq('qty over 5', $acc($bad), [400, 'כמות לא תקינה.']);
 $bad = $sum; $bad['items'][] = $sum['items'][0]; eq('duplicate line', $acc($bad), [400, 'פריט כפול בסיכום.']);
 $bad = $sum; $bad['items'][0]['size'] = 'XXL'; eq('size not on the card', $acc($bad), [409, 'מיפוי מידה וצבע אינו תואם.']);
-$bad = $sum; $bad['items'][0]['productId'] = 't-channel-notlinked'; eq('unlinked SHEM product', $acc($bad), [409, 'מוצר SHEM אינו מקושר ל-SHIMI.']);
+$bad = $sum; $bad['items'][0]['productId'] = 't-channel-notlinked'; eq('unlinked SHEM product', $acc($bad), [409, 'הפריט אינו זמין כרגע לרכישה.']);
 $bad = $sum; $bad['currency'] = 'USD'; eq('wrong currency', $acc($bad), [400, 'סיכום הזמנה לא תקין.']);
 Scc_Docs::put('products', 't-channel-rs', array_merge(pget('t-channel-rs'), ['stock' => 0, 'sizeStock' => ['M' => 0]]));
-eq('not enough SHEM stock (qty 1 vs 0)', $acc($sum), [409, 'אין מספיק מלאי במוצר המקושר.']);
+eq('not enough SHEM stock (qty 1 vs 0)', $acc($sum), [409, 'אין מספיק מלאי לכמות שנבחרה.']);
 Scc_Docs::put('products', 't-channel-rs', array_merge(pget('t-channel-rs'), ['stock' => 9, 'sizeStock' => ['M' => 9]]));
 $GLOBALS['t_peer_mode'] = 'down'; [$st, $d] = $review($body()); eq('review fails closed when SHIMI is unreachable (no token issued)', [$st, isset($d['reviewToken'])], [503, false]); $GLOBALS['t_peer_mode'] = 'sim';
-add_filter('scc_channel_peer_url', fn($u) => ''); [$st, $d] = $review($body()); eq('review without peer config -> 503', [$st, $d['error'] ?? ''], [503, 'חיבור לסיכום SHIMI טרם הוגדר.']); remove_all_filters('scc_channel_peer_url');
+add_filter('scc_channel_peer_url', fn($u) => ''); [$st, $d] = $review($body()); eq('review without peer config -> 503', [$st, $d['error'] ?? ''], [503, 'לא ניתן להשלים את ההזמנה כרגע. אפשר לנסות שוב מאוחר יותר.']); remove_all_filters('scc_channel_peer_url');
 cleanup(); finish();

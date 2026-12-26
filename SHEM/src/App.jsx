@@ -1024,7 +1024,7 @@ export function App() {
                   </div>
                   <a className="view-all" href="#/shop">
                     {t("לכל הפריטים", "Explore pieces")}{" "}
-                    <ArrowRight size={18} />
+                    {he ? <ArrowLeft size={18} /> : <ArrowRight size={18} />}
                   </a>
                 </div>
                 <ProductRail
@@ -1075,7 +1075,7 @@ export function App() {
                 </p>
                 <a className="text-link" href="#/about">
                   {t("הסיפור שלנו", "Our story")}
-                  <ArrowLeft />
+                  {he ? <ArrowLeft /> : <ArrowRight />}
                 </a>
               </div>
               <img
@@ -1920,7 +1920,7 @@ export function App() {
             {SUPPORT_EMAIL}
           </a>
         </nav>
-        <p>THEIR LABEL. YOUR SHEM.</p>
+        <p dir="ltr">THEIR LABEL. YOUR SHEM.</p>
         <small>© {new Date().getFullYear()} SHEM</small>
       </footer>
       <MeasurementChoice />

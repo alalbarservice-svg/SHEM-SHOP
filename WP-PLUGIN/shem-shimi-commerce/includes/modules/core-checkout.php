@@ -68,12 +68,12 @@ final class Scc_Core_Checkout {
         }
         $draft = Scc_Core_Pricing::make_order(array_merge($d, ['items' => $items, 'shippingCost' => ($d['shipping'] ?? null) === 'express' ? ($config['expressPrice'] ?? 199) : ($config['standardPrice'] ?? 49),
             'discount' => $quote['discount'], 'shippingMethod' => $d['shipping'] ?? null]));
-        if (apply_filters('scc_core_require_home_sku', false)) foreach ($draft['items'] as $i) if (($i['homeSku'] ?? '') === '') Scc_Core_Util::fail('חסר מיפוי מק״ט לאתר הבית.', 409);
+        if (apply_filters('scc_core_require_home_sku', false)) foreach ($draft['items'] as $i) if (($i['homeSku'] ?? '') === '') Scc_Core_Util::fail('הפריט אינו זמין כרגע לרכישה.', 409);
         if (class_exists('Scc_Channel') && Scc_Channel::secret() !== '' && class_exists('Scc_Channel_Links')) {
             foreach ($draft['items'] as $i) {
                 $link = Scc_Channel_Links::get((string) $i['productId']);
-                if (!$link || ($link['status'] ?? null) !== 'connected') Scc_Core_Util::fail('המוצר אינו מקושר ל-SHIMI.', 409);
-                if (($i['variantId'] ?? '') !== '' && !in_array($i['variantId'], array_values((array) ($link['variantMap'] ?? [])), true)) Scc_Core_Util::fail('גרסת המוצר אינה מקושרת.', 409);
+                if (!$link || ($link['status'] ?? null) !== 'connected') Scc_Core_Util::fail('הפריט אינו זמין כרגע לרכישה.', 409);
+                if (($i['variantId'] ?? '') !== '' && !in_array($i['variantId'], array_values((array) ($link['variantMap'] ?? [])), true)) Scc_Core_Util::fail('המידה או הצבע שנבחרו אינם זמינים כרגע.', 409);
             }
         }
         $id = Scc_Core_Util::uuid();

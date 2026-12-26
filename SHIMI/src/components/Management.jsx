@@ -354,6 +354,17 @@ const options = {
     ["included", "המחירים כוללים מע״מ"],
   ],
 };
+const statusLabels = Object.fromEntries([
+  ...options.requestStatus,
+  ...options.activityStatus,
+  ...options.orderStatus,
+]);
+const dateTime = (v) => {
+  const d = new Date(v);
+  return v && !Number.isNaN(d.getTime())
+    ? d.toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short" })
+    : v || "";
+};
 function Fields({ fields, value, onChange, disabled = false }) {
   return (
     <div className="admin-form-grid">
@@ -585,7 +596,7 @@ function SettingForm({ kind, onNotice }) {
         )}
         {error && <p role="alert">{error}</p>}
         <button className="admin-primary" disabled={busy || !ready}>
-          שמירת הגדרות {def.title}
+          שמירת {def.title}
         </button>
       </form>
       {kind === "invoice" && (
@@ -902,7 +913,7 @@ export function Management({ section, onChange }) {
             <p role="status">טוען...</p>
           ) : (
             <div className="admin-table-wrap">
-              <table>
+              <table className="admin-cards">
                 <thead>
                   <tr>
                     <th>רשומה</th>
@@ -914,11 +925,11 @@ export function Management({ section, onChange }) {
                 <tbody>
                   {visible.map((r) => (
                     <tr key={r.id}>
-                      <td>
+                      <td data-label="רשומה">
                         {recordName(r)}
                         <small>{r.cardNumber || r.sku || r.id}</small>
                       </td>
-                      <td>
+                      <td data-label="פרטים">
                         {r.email || r.customer?.email || r.description || ""}
                         {section === "orders" && (
                           <p>
@@ -951,12 +962,23 @@ export function Management({ section, onChange }) {
                           </p>
                         )}
                       </td>
-                      <td>
-                        {r.archived
-                          ? "בארכיון"
-                          : r.status || (r.active ? "מפורסם" : "טיוטה")}
+                      <td data-label="מצב">
+                        <span
+                          className="admin-badge"
+                          data-status={
+                            r.archived
+                              ? "archived"
+                              : r.status || (r.active ? "active" : "draft")
+                          }
+                        >
+                          {r.archived
+                            ? "בארכיון"
+                            : statusLabels[r.status] ||
+                              r.status ||
+                              (r.active ? "מפורסם" : "טיוטה")}
+                        </span>
                       </td>
-                      <td>
+                      <td data-label="פעולות">
                         <div className="admin-row-actions">
                           {!r.archived && (
                             <button
@@ -1136,7 +1158,9 @@ export function Management({ section, onChange }) {
                 </tbody>
               </table>
               {!visible.length && (
-                <p>אין רשומות בתצוגה זו. אפשר להוסיף רשומה חדשה.</p>
+                <p className="admin-empty">
+                  אין רשומות בתצוגה זו. אפשר להוסיף רשומה חדשה.
+                </p>
               )}
             </div>
           )}
@@ -1541,7 +1565,7 @@ export function Management({ section, onChange }) {
                 ? "שליח עד הבית - יום עסקים אחד"
                 : "שליח עד הבית - 5-7 ימי עסקים")}
           </p>
-          <table>
+          <table className="admin-cards">
             <thead>
               <tr>
                 <th>פריט ומק״ט</th>
@@ -1554,15 +1578,15 @@ export function Management({ section, onChange }) {
             <tbody>
               {orderDetail.items.map((i, n) => (
                 <tr key={n}>
-                  <td>
+                  <td data-label="פריט ומק״ט">
                     {i.name} | {i.sku}
                   </td>
-                  <td>
+                  <td data-label="מידה וצבע">
                     {i.size} | {i.color}
                   </td>
-                  <td>{i.qty}</td>
-                  <td>{money(i.priceCents / 100)}</td>
-                  <td>{money((i.priceCents * i.qty) / 100)}</td>
+                  <td data-label="כמות">{i.qty}</td>
+                  <td data-label="מחיר יחידה">{money(i.priceCents / 100)}</td>
+                  <td data-label="סך שורה">{money((i.priceCents * i.qty) / 100)}</td>
                 </tr>
               ))}
             </tbody>
@@ -1783,7 +1807,9 @@ export function Management({ section, onChange }) {
                 ].map(([k, l]) => (
                   <div key={k}>
                     <dt>{l}</dt>
-                    <dd>{health[k] ? "מוגדר" : "חסר"}</dd>
+                    <dd data-ok={health[k] ? "yes" : "no"}>
+                      {health[k] ? "מוגדר" : "חסר"}
+                    </dd>
                   </div>
                 ))}
                 <dt>מוצרים ללא מיפוי מלא</dt>
@@ -1797,7 +1823,7 @@ export function Management({ section, onChange }) {
                 <dt>מיילים שנכשלו</dt>
                 <dd>{health.failedMail}</dd>
                 <dt>בדיקה אחרונה</dt>
-                <dd>{health.checkedAt}</dd>
+                <dd>{dateTime(health.checkedAt)}</dd>
               </dl>
             )}
             <h3>מלאי נמוך</h3>
@@ -1902,7 +1928,7 @@ export function Management({ section, onChange }) {
             )
             .map((a) => (
               <p key={a.id}>
-                {a.created_at} | {a.actor} | {a.action}
+                {dateTime(a.created_at)} | {a.actor} | {a.action}
               </p>
             ))}
         </section>
@@ -1935,7 +1961,7 @@ function Inventory({ products, rows, run }) {
         הוספת מלאי / תיקון מלאי
       </button>
       <div className="admin-table-wrap">
-        <table>
+        <table className="admin-cards">
           <thead>
             <tr>
               <th>מוצר</th>
@@ -1948,39 +1974,41 @@ function Inventory({ products, rows, run }) {
               .filter((p) => !p.archived)
               .map((p) => (
                 <tr key={p.id}>
-                  <td>
-                    {p.he} / {p.sku}
+                  <td data-label="מוצר">
+                    {[p.he, p.sku].filter(Boolean).join(" / ")}
                   </td>
-                  <td>{p.stock}</td>
-                  <td>
-                    <button
-                      onClick={() =>
-                        setValue({
-                          productId: p.id,
-                          size: p.sizes[0],
-                          variantId: p.variants?.[0]?.id || "",
-                          delta: 1,
-                          reason: "",
-                          revision: p.revision,
-                        })
-                      }
-                    >
-                      עריכת מלאי
-                    </button>
-                    <button
-                      onClick={() =>
-                        setValue({
-                          productId: p.id,
-                          size: p.sizes[0],
-                          variantId: p.variants?.[0]?.id || "",
-                          delta: -1,
-                          reason: "",
-                          revision: p.revision,
-                        })
-                      }
-                    >
-                      הפחתת מלאי
-                    </button>
+                  <td data-label="מלאי">{p.stock}</td>
+                  <td data-label="פעולות">
+                    <div className="admin-row-actions">
+                      <button
+                        onClick={() =>
+                          setValue({
+                            productId: p.id,
+                            size: p.sizes[0],
+                            variantId: p.variants?.[0]?.id || "",
+                            delta: 1,
+                            reason: "",
+                            revision: p.revision,
+                          })
+                        }
+                      >
+                        עריכת מלאי
+                      </button>
+                      <button
+                        onClick={() =>
+                          setValue({
+                            productId: p.id,
+                            size: p.sizes[0],
+                            variantId: p.variants?.[0]?.id || "",
+                            delta: -1,
+                            reason: "",
+                            revision: p.revision,
+                          })
+                        }
+                      >
+                        הפחתת מלאי
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -2083,7 +2111,7 @@ function Inventory({ products, rows, run }) {
       <h3>היסטוריית מלאי</h3>
       {rows.map((r) => (
         <p key={r.id}>
-          {r.createdAt} |{" "}
+          {dateTime(r.createdAt)} |{" "}
           {products.find((p) => p.id === r.productId)?.he || r.productId} |{" "}
           {r.size} | {r.delta} | {r.reason}
         </p>

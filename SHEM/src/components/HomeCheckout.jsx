@@ -332,8 +332,10 @@ export function HomeCheckout({
             </dl>
             <p className="muted">המחירים כוללים מע״מ.</p>
             <p>
-              {session.customer?.name} · {session.customer?.email} ·{" "}
-              {session.customer?.phone}
+              <bdi>{session.customer?.name}</bdi> ·{" "}
+              <bdi>{session.customer?.phone}</bdi>
+              <br />
+              <bdi>{session.customer?.email}</bdi>
             </p>
             <p>
               {session.customer?.street}, {session.customer?.city}

@@ -152,3 +152,9 @@
 ## 25.12.2026 - merge to master
 - Owner chose to complete the 12.11 conditions first, received hero image 3, the 23 logos and phone test files of both stores, and confirmed: all in order, merge approved. The phone model and browser were not stated.
 - Scope approved: all of design/upgrade-20261224 (118 commits since ae5971f) into master. No theme rebuild and no deploy were approved.
+
+## 26.12.2026 - Express delivery price and note
+- Owner first asked for 50 ILS, then corrected himself: express delivery stays 199 ILS. Standard stays 49. The 50 price was never committed, pushed or deployed.
+- A longer note about area and distance was tried and took three lines on a phone, so by the owner's rule the short "(תלוי אזור)" stays.
+- The same note was missing from the invoice delivery terms and the support bot text, and was added there. Store screens are unchanged.
+- An invoice text already saved in an installed store overrides the default and must be updated in the admin at go-live.

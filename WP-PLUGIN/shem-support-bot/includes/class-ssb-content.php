@@ -40,7 +40,7 @@ final class Ssb_Content {
         $days = fn($v) => $v == 1 ? 'יום עסקים אחד' : $v . ' ימי עסקים';
         $sd = $n('standardDays', 7); $ed = $n('expressDays', 1); $sp = $n('standardPrice', 49); $ep = $n('expressPrice', 199);
         return ['sp' => $sp, 'ep' => $ep, 'sd' => $sd, 'ed' => $ed,
-            'std' => 'משלוח רגיל: עד ' . $days($sd) . ', ' . $sp . ' ש"ח', 'exp' => 'משלוח מהיר: עד ' . $days($ed) . ', ' . $ep . ' ש"ח',
+            'std' => 'משלוח רגיל: עד ' . $days($sd) . ', ' . $sp . ' ש"ח', 'exp' => 'משלוח מהיר: עד ' . $days($ed) . ', ' . $ep . ' ש"ח (תלוי אזור)',
             'areas' => is_scalar($o['serviceAreas'] ?? null) ? trim((string) $o['serviceAreas']) : ''];
     }
     private static function e(string $section, string $slug, string $title, string $kw, string $body, $meta = ''): array {
